@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ania v9.2 OFFLINE</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/static/js/three.module.js",
+    "three/addons/controls/OrbitControls.js": "/static/js/OrbitControls.js",
+    "three/addons/loaders/GLTFLoader.js": "/static/js/GLTFLoader.js"
+  }
+}
+</script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#07070f;--bg2:#0e0e1a;--glass:rgba(15,15,30,.85);--glass2:rgba(255,255,255,.04);--border:rgba(255,255,255,.08);--primary:#8b5cf6;--primary2:#a78bfa;--cyan:#06b6d4;--pink:#ec4899;--green:#10b981;--amber:#f59e0b;--red:#ef4444;--text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;--radius:12px;--sidebar-w:72px;--header-h:52px;--chat-h:260px;--font:'Segoe UI',system-ui,sans-serif}
+html,body{width:100%;height:100%;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--primary);border-radius:3px}
+#app{display:grid;grid-template-columns:var(--sidebar-w) 1fr;grid-template-rows:var(--header-h) 1fr auto;grid-template-areas:"side header" "side main" "side chat";height:100vh;width:100vw}
+#header{grid-area:header;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--glass);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);z-index:100}
+#header .logo{font-size:1.15rem;font-weight:700;background:linear-gradient(135deg,var(--primary),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+#header .logo span{font-weight:400;opacity:.7;font-size:.8rem}
+.status-bar{display:flex;gap:14px;align-items:center;font-size:.75rem;color:var(--text2)}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+.status-dot.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+.status-dot.off{background:var(--red);box-shadow:0 0 6px var(--red)}
+#sidebar{grid-area:side;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:4px;background:var(--bg2);border-right:1px solid var(--border);z-index:101;overflow-y:auto}
+.nav-btn{width:52px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:none;background:transparent;color:var(--text3);font-size:1.2rem;cursor:pointer;border-radius:var(--radius);transition:all .2s;position:relative}
+.nav-btn span{font-size:.55rem;margin-top:2px}
+.nav-btn:hover{background:var(--glass2);color:var(--text)}
+.nav-btn.active{background:linear-gradient(135deg,rgba(139,92,246,.2),rgba(236,72,153,.1));color:var(--primary2);box-shadow:inset 0 0 0 1px rgba(139,92,246,.3)}
+.nav-btn.active::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:3px;background:var(--primary);border-radius:0 3px 3px 0}
+#main{grid-area:main;position:relative;overflow:hidden;background:#05050a}
+#scene3d{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1}
+.panel-overlay{position:absolute;top:16px;left:16px;width:420px;max-height:calc(100% - 32px);background:var(--glass);backdrop-filter:blur(24px);border:1px solid var(--border);border-radius:var(--radius);z-index:10;display:none;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5);animation:panelIn .25s ease}
+.panel-overlay.active{display:flex}
+@keyframes panelIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+.panel-header{padding:14px 18px;font-weight:700;font-size:.95rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.panel-body{padding:14px 18px;overflow-y:auto;flex:1}
+#chat-area{grid-area:chat;background:var(--glass);backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;flex-direction:column;height:var(--chat-h);z-index:50;transition:height .3s}
+#chat-area.collapsed{height:48px}#chat-area.collapsed #chat-messages{display:none}
+#chat-toggle{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;cursor:pointer;user-select:none;flex-shrink:0;font-size:.85rem;font-weight:600;color:var(--text2)}
+#chat-messages{flex:1;overflow-y:auto;padding:8px 18px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:85%;padding:8px 14px;border-radius:14px;font-size:.85rem;line-height:1.45;word-wrap:break-word;animation:msgIn .2s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--primary),#6d28d9);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:var(--glass2);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:4px}
+.msg .msg-label{font-size:.65rem;color:var(--text3);margin-bottom:2px;font-weight:600}
+#chat-input-area{display:flex;gap:8px;padding:10px 18px;border-top:1px solid var(--border);flex-shrink:0;align-items:center}
+#chat-input{flex:1;background:var(--glass2);border:1px solid var(--border);border-radius:20px;padding:8px 16px;color:var(--text);font-size:.85rem;outline:none;font-family:var(--font)}
+.btn-send{width:38px;height:38px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--primary),var(--pink));color:#fff;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.btn{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--glass2);color:var(--text);font-size:.78rem;cursor:pointer;transition:all .2s;font-family:var(--font);display:inline-flex;align-items:center;gap:5px}
+.btn:hover{background:rgba(139,92,246,.15);border-color:var(--primary)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.success{border-color:var(--green);color:var(--green)}
+.item-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.item-card{background:var(--glass2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;text-align:center;cursor:pointer;transition:all .2s;font-size:.78rem}
+.item-card:hover{border-color:var(--primary);background:rgba(139,92,246,.1);transform:translateY(-2px)}
+.item-card .icon{font-size:1.5rem;margin-bottom:4px}
+.item-card .name{color:var(--text2);font-size:.7rem;word-break:break-all}
+.section-title{font-size:.75rem;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px}
+.section-title:first-child{margin-top:0}
+.list-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:var(--glass2);margin-bottom:6px;font-size:.8rem;border:1px solid transparent}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-card{background:var(--glass2);border:1px solid var(--border);border-radius:var(--radius);padding:12px;text-align:center}
+.stat-card .val{font-size:1.3rem;font-weight:700;background:linear-gradient(135deg,var(--cyan),var(--primary));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-card .label{font-size:.65rem;color:var(--text3);margin-top:2px}
+#toasts{position:fixed;top:60px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 18px;border-radius:8px;font-size:.8rem;backdrop-filter:blur(12px);border:1px solid var(--border);animation:toastIn .3s ease,toastOut .3s ease 2.7s forwards;max-width:320px}
+.toast.info{background:rgba(6,182,212,.2);color:var(--cyan);border-color:rgba(6,182,212,.3)}
+.toast.success{background:rgba(16,185,129,.2);color:var(--green);border-color:rgba(16,185,129,.3)}
+.toast.error{background:rgba(239,68,68,.2);color:var(--red);border-color:rgba(239,68,68,.3)}
+.toast.warn{background:rgba(245,158,11,.2);color:var(--amber);border-color:rgba(245,158,11,.3)}
+@keyframes toastIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-10px)}}
+#loading-screen{position:fixed;inset:0;background:var(--bg);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .5s}
+#loading-screen.hidden{opacity:0;pointer-events:none}
+#loading-screen .spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.input-field{width:100%;background:var(--glass2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:.82rem;outline:none;font-family:var(--font);margin-bottom:8px}
+input[type="range"]{width:100%;accent-color:var(--primary)}
+#scene-info{position:absolute;bottom:12px;left:12px;z-index:5;font-size:.68rem;color:var(--text3);background:var(--glass);backdrop-filter:blur(8px);padding:6px 12px;border-radius:8px;border:1px solid var(--border);pointer-events:none}
+.dropzone{border:2px dashed var(--border);border-radius:var(--radius);padding:20px;text-align:center;color:var(--text3);font-size:.8rem;transition:all .2s;cursor:pointer;margin-bottom:12px}
+.dropzone:hover,.dropzone.dragover{border-color:var(--primary);background:rgba(139,92,246,.05);color:var(--primary2)}
+.dropzone .icon{font-size:2rem;display:block;margin-bottom:8px}
+.avatar-cards-container{display:flex;flex-direction:column;gap:10px;max-height:400px;overflow-y:auto;padding-right:4px}
+.avatar-card{background:linear-gradient(135deg,rgba(139,92,246,.08),rgba(6,182,212,.05));border:1px solid var(--border);border-radius:var(--radius);padding:12px;transition:all .2s;position:relative}
+.avatar-card:hover{border-color:var(--primary)}
+.avatar-card.selected{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan),0 0 15px rgba(6,182,212,.3)}
+.avatar-card.selected::before{content:'● SELECCIONADO';position:absolute;top:6px;right:8px;font-size:.6rem;color:var(--cyan);font-weight:bold}
+.avatar-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.avatar-card-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.9rem}
+.avatar-card-title .emoji{font-size:1.3rem}
+.avatar-card-actions{display:flex;gap:4px}
+.avatar-card-actions button{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--glass2);color:var(--text2);cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.avatar-card-actions button:hover{background:rgba(139,92,246,.2);color:var(--primary2);border-color:var(--primary)}
+.avatar-card-actions button.danger:hover{background:rgba(239,68,68,.15);color:var(--red);border-color:var(--red)}
+.slider-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.slider-row label{font-size:.72rem;color:var(--text2);min-width:65px;font-weight:600}
+.slider-row input[type="range"]{flex:1}
+.slider-row .value{font-size:.75rem;color:var(--cyan);font-weight:700;min-width:40px;text-align:right;font-family:'Consolas',monospace}
+.no-avatars{border:1px dashed var(--border);border-radius:var(--radius);padding:15px;color:var(--text3);font-size:.8rem;text-align:center}
+@media(max-width:768px){:root{--sidebar-w:56px}.panel-overlay{width:calc(100% - 32px);left:16px}.nav-btn span{display:none}}
+</style>
+</head>
+<body>
+<div id="loading-screen"><div class="spinner"></div><div class="text">Iniciando Ania v9.2...</div></div>
+<div id="toasts"></div>
+<div id="app">
+  <nav id="sidebar">
+    <button class="nav-btn active" data-panel="home" title="Principal">🏠<span>Inicio</span></button>
+    <button class="nav-btn" data-panel="apps" title="Apps">📱<span>Apps</span></button>
+    <button class="nav-btn" data-panel="docs" title="Docs">📄<span>Docs</span></button>
+    <button class="nav-btn" data-panel="scripts" title="Scripts">📜<span>Scripts</span></button>
+    <button class="nav-btn" data-panel="tasks" title="Tareas">✅<span>Tareas</span></button>
+    <button class="nav-btn" data-panel="memory" title="Memoria">🧠<span>Memoria</span></button>
+    <button class="nav-btn" data-panel="models" title="Modelos">🤖<span>GGUF</span></button>
+    <button class="nav-btn" data-panel="config" title="Config">⚙️<span>Config</span></button>
+  </nav>
+  <header id="header">
+    <div class="logo">✦ Ania <span>v9.2 OFFLINE</span></div>
+    <div class="status-bar">
+      <span id="st-server"><span class="status-dot off"></span>Servidor</span>
+      <span id="st-model"><span class="status-dot off"></span>Modelo</span>
+      <span id="st-tts"><span class="status-dot off"></span>TTS</span>
+    </div>
+  </header>
+  <div id="main">
+    <canvas id="scene3d"></canvas>
+    <div id="scene-info">WASD: mover · R: animación · F: enfocar · Colisiones: ON</div>
+    <div class="panel-overlay active" id="panel-home">
+      <div class="panel-header">🏠 Principal</div>
+      <div class="panel-body">
+        <div class="section-title">🎭 Escenarios</div>
+        <div id="scenario-list" class="item-grid">
+          <div class="item-card" data-scenario="cafe_scene.glb"><div class="icon">☕</div><div class="name">Café</div></div>
+        </div>
+        <div class="section-title">👥 Avatares Activos</div>
+        <div id="active-avatars" class="avatar-cards-container">
+          <div class="no-avatars">No hay avatares. Invoca uno abajo.</div>
+        </div>
+        <div class="section-title">📥 Invocar Avatares</div>
+        <div id="avatar-list" class="item-grid">
+          <div class="item-card" data-avatar="ania.glb"><div class="icon">👩</div><div class="name">Ania</div></div>
+        </div>
+        <button class="btn danger" style="margin-top:8px" onclick="Scene3D.removeAllAvatars()">🗑️ Quitar Todos</button>
+        <div class="section-title">🚶 Movimiento</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn success" onclick="Scene3D.setAutoWander(true)">🚶 Deambular</button>
+          <button class="btn" onclick="Scene3D.setAutoWander(false)">⏹ Detener</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-apps">
+      <div class="panel-header">📱 Aplicaciones</div>
+      <div class="panel-body">
+        <div class="item-grid">
+          <div class="item-card" onclick="API.openApp('navegador')"><div class="icon">🌐</div><div class="name">Navegador</div></div>
+          <div class="item-card" onclick="API.openApp('calculadora')"><div class="icon">🧮</div><div class="name">Calculadora</div></div>
+          <div class="item-card" onclick="API.openApp('bloc de notas')"><div class="icon">📝</div><div class="name">Bloc Notas</div></div>
+          <div class="item-card" onclick="API.openApp('excel')"><div class="icon">📊</div><div class="name">Excel</div></div>
+          <div class="item-card" onclick="API.openApp('vscode')"><div class="icon">🔷</div><div class="name">VS Code</div></div>
+          <div class="item-card" onclick="API.openApp('spotify')"><div class="icon">🎵</div><div class="name">Spotify</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-docs">
+      <div class="panel-header">📄 Documentos (RAG)</div>
+      <div class="panel-body">
+        <button class="btn primary" onclick="API.refreshDocs()" style="margin-bottom:12px">🔄 Recargar</button>
+        <div id="docs-list"><div style="color:var(--text3);font-size:.8rem">Cargando...</div></div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-scripts">
+      <div class="panel-header">📜 Scripts</div>
+      <div class="panel-body">
+        <button class="btn primary" onclick="API.loadScripts()" style="margin-bottom:12px">🔄 Re-escanear</button>
+        <div id="scripts-list"><div style="color:var(--text3);font-size:.8rem">Cargando...</div></div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-tasks">
+      <div class="panel-header">✅ Tareas</div>
+      <div class="panel-body">
+        <div style="display:flex;gap:6px;margin-bottom:12px">
+          <input class="input-field" id="task-input" placeholder="Nueva tarea..." style="flex:1;margin:0" onkeydown="if(event.key==='Enter')Tasks.add()">
+          <button class="btn primary" onclick="Tasks.add()">+</button>
+        </div>
+        <div id="tasks-list"></div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-memory">
+      <div class="panel-header">🧠 Memoria (Brain)</div>
+      <div class="panel-body">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="val" id="bs-msgs">0</div><div class="label">Mensajes</div></div>
+          <div class="stat-card"><div class="val" id="bs-facts">0</div><div class="label">Datos</div></div>
+          <div class="stat-card"><div class="val" id="bs-words">0</div><div class="label">Palabras</div></div>
+          <div class="stat-card"><div class="val" id="bs-size">0</div><div class="label">MB</div></div>
+        </div>
+        <div class="section-title">Recordar Algo</div>
+        <input class="input-field" id="fact-input" placeholder="Dato para recordar...">
+        <button class="btn success" onclick="API.rememberFact()">💾 Guardar</button>
+        <button class="btn danger" style="margin-top:12px" onclick="API.clearBrain()">🗑️ Borrar Memoria</button>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-models">
+      <div class="panel-header">🤖 Modelos GGUF</div>
+      <div class="panel-body">
+        <button class="btn primary" onclick="API.loadModelsList()" style="margin-bottom:12px">🔄 Re-escanear</button>
+        <div id="models-list"><div style="color:var(--text3);font-size:.8rem">Verificando...</div></div>
+      </div>
+    </div>
+    <div class="panel-overlay" id="panel-config">
+      <div class="panel-header">⚙️ Configuración</div>
+      <div class="panel-body">
+        <div class="section-title">🔊 TTS (Voz)</div>
+        <label style="font-size:.78rem;color:var(--text2)"><input type="checkbox" id="cfg-tts" onchange="state.ttsEnabled=this.checked"> Activar lectura de respuestas</label>
+        <div class="section-title">📷 Cámara</div>
+        <div style="display:flex;gap:6px">
+          <button class="btn" onclick="Scene3D.resetCamera()">🎥 Resetear</button>
+          <button class="btn" onclick="Scene3D.focusSelected()">🎯 Enfocar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="chat-area">
+    <div id="chat-toggle" onclick="toggleChat()"><span>💬 Chat con Ania</span><span id="chat-arrow">▼</span></div>
+    <div id="chat-messages">
+      <div class="msg assistant"><div class="msg-label">✦ ANIA</div>¡Modo Offline activado! ☕</div>
+    </div>
+    <div id="chat-input-area">
+      <input id="chat-input" placeholder="Escribe algo..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();Chat.send()}">
+      <button class="btn-send" onclick="Chat.send()">➤</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const state = { ttsEnabled:false, serverOnline:false, avatars:[], selectedAvatar:null, autoWander:false, scenarioBounds:{minX:-15,maxX:15,minZ:-15,maxZ:15}, keys:{}, tasks:JSON.parse(localStorage.getItem('ania_tasks')||'[]') };
+window.state = state;
+
+function toast(msg,type='info'){const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=msg;document.getElementById('toasts').appendChild(el);setTimeout(()=>el.remove(),3200)}
+window.toast=toast;
+function setTxt(id,val){const el=document.getElementById(id);if(el)el.textContent=val}
+
+// ===== AUTO-ESCALADO INTELIGENTE v2 (CORREGIDO) =====
+function smartScale(mesh, targetHeight = 3.0) {
+    mesh.rotation.set(0, 0, 0);
+    mesh.updateMatrixWorld(true);
+    
+    // Calcular bounds usando SOLO mallas visibles (ignora huesos/helpers)
+    const box = new THREE.Box3();
+    let hasMesh = false;
+    
+    mesh.traverse(child => {
+        if (child.isMesh && child.geometry) {
+            try {
+                const childBox = new THREE.Box3().setFromObject(child);
+                if (isFinite(childBox.min.x) && isFinite(childBox.max.x) &&
+                    isFinite(childBox.min.y) && isFinite(childBox.max.y)) {
+                    box.union(childBox);
+                    hasMesh = true;
+                }
+            } catch(e) {}
+        }
+    });
+    
+    // Fallback si no encuentra mallas
+    if (!hasMesh) {
+        box.setFromObject(mesh);
+    }
+    
+    const size = box.getSize(new THREE.Vector3());
+    
+    // Usar la ALTURA (Y) como referencia principal para personajes
+    let refDim = size.y;
+    
+    // Si la altura es irrazonable, usar la dimensión más grande
+    if (refDim <= 0 || isNaN(refDim) || refDim < size.x * 0.1) {
+        refDim = Math.max(size.x, size.y, size.z);
+    }
+    
+    if (refDim <= 0 || isNaN(refDim)) refDim = 1;
+    
+    const scale = targetHeight / refDim;
+    
+    console.log(`  → smartScale: sizeX=${size.x.toFixed(1)} sizeY=${size.y.toFixed(1)} sizeZ=${size.z.toFixed(1)} refDim=${refDim.toFixed(1)} scale=${scale.toFixed(4)}`);
+    
+    return scale;
+}
+
+// ===== CENTRAR Y POSICIONAR =====
+function centerOnFloor(mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    const center = box.getCenter(new THREE.Vector3());
+    mesh.position.x = -center.x;
+    mesh.position.z = -center.z;
+    mesh.position.y = -box.min.y;
+}
+
+// ===== API =====
+const API = {
+  base:'',
+  async fetch(path,opts={}){try{const r=await fetch(this.base+path,{headers:{'Content-Type':'application/json'},...opts});return await r.json()}catch(e){return null}},
+  async getStatus(){const d=await this.fetch('/api/status');if(!d){state.serverOnline=false;return}state.serverOnline=true;const stTts=document.getElementById('st-tts');if(stTts)stTts.querySelector('.status-dot').className='status-dot '+(d.tts?'on':'off')},
+  async chat(message){const d=await this.fetch('/api/chat',{method:'POST',body:JSON.stringify({message})});return d?.response||'[Sin respuesta]'},
+  async tts(text){try{const r=await fetch(this.base+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});if(!r.ok){const e=await r.json().catch(()=>({}));toast('Error TTS: '+(e.error||'Fallo'),'error');return}const blob=await r.blob();const url=URL.createObjectURL(blob);const audio=new Audio(url);audio.play().catch(()=>toast('Haz clic en la página para activar audio','warn'));audio.onended=()=>URL.revokeObjectURL(url)}catch(e){toast('Error red TTS','error')}},
+  async openApp(name){const d=await this.fetch('/api/apps/open',{method:'POST',body:JSON.stringify({name})});toast(d?.msg||'Error',d?.ok?'success':'error')},
+  async refreshDocs(){await this.fetch('/api/docs/refresh',{method:'POST'});this.loadDocs()},
+  async loadDocs(){const d=await this.fetch('/api/docs');const el=document.getElementById('docs-list');if(!d?.docs||Object.keys(d.docs).length===0){if(el)el.innerHTML='<div style="color:var(--text3)">Sin documentos</div>';return}if(el)el.innerHTML=Object.entries(d.docs).map(([n,i])=>`<div class="list-item"><div><b>📄 ${n}</b><br><small>${i.type}</small></div></div>`).join('')},
+  async loadScripts(){const d=await this.fetch('/api/scripts');const el=document.getElementById('scripts-list');if(!d?.scripts||d.scripts.length===0){if(el)el.innerHTML='<div style="color:var(--text3)">Sin scripts</div>';return}if(el)el.innerHTML=d.scripts.map(s=>`<div class="list-item"><div><b>${s.name}</b></div><button class="btn success" onclick="API.runScript('${s.name}')">▶</button></div>`).join('')},
+  async runScript(name){toast('Ejecutando...','warn');const d=await this.fetch('/api/scripts/run',{method:'POST',body:JSON.stringify({name})});toast(d?.msg||'OK',d?.ok?'success':'error')},
+  async loadModelsList(){const d=await this.fetch('/api/models');const el=document.getElementById('models-list');if(!d?.models||d.models.length===0){if(el)el.innerHTML='<div style="color:var(--text3)">Sin modelos GGUF</div>';return}if(el)el.innerHTML=d.models.map(m=>`<div class="list-item"><div><b>🤖 ${m.name}</b><br><small>${(m.size/1048576).toFixed(1)} MB</small></div><button class="btn primary" onclick="API.loadModel('${m.path}')">⚡</button></div>`).join('')},
+  async loadModel(path){toast('Cargando modelo...','warn');await this.fetch('/api/model/load',{method:'POST',body:JSON.stringify({path})});setTimeout(()=>this.getStatus(),3000)},
+  async loadBrainStats(){const d=await this.fetch('/api/brain/stats');if(!d)return;setTxt('bs-msgs',d.messages||0);setTxt('bs-facts',d.facts_learned||0);setTxt('bs-words',d.words_indexed||0);setTxt('bs-size',(d.db_size_mb||0).toFixed(1))},
+  async rememberFact(){const fact=document.getElementById('fact-input').value.trim();if(!fact)return;await this.fetch('/api/brain/remember',{method:'POST',body:JSON.stringify({fact,category:'general'})});document.getElementById('fact-input').value='';toast('Recordado','success');this.loadBrainStats()},
+  async clearBrain(){if(!confirm('¿Borrar memoria?'))return;await this.fetch('/api/brain/clear',{method:'POST'});toast('Borrado','warn');this.loadBrainStats()},
+  async loadAssetsList(){const d=await this.fetch('/api/avatar/list');if(!d?.files)return;const sc=document.getElementById('scenario-list');const av=document.getElementById('avatar-list');d.files.forEach(f=>{const name=f.split('/').pop().replace('.glb','');const isScenario=f.includes('escenario')||f.includes('scene')||f.includes('map')||f.includes('room')||f.toLowerCase().includes('cafe');if(isScenario){if(sc&&!sc.querySelector(`[data-scenario="${f}"]`)){const c=document.createElement('div');c.className='item-card';c.dataset.scenario=f;c.innerHTML=`<div class="icon">🏞️</div><div class="name">${name}</div>`;c.onclick=()=>Scene3D.loadScenario(f,name);sc.appendChild(c)}}else{if(av&&!av.querySelector(`[data-avatar="${f}"]`)){const c=document.createElement('div');c.className='item-card';c.dataset.avatar=f;c.innerHTML=`<div class="icon">🧍</div><div class="name">${name}</div>`;c.onclick=()=>Scene3D.loadAvatar(f,name);av.appendChild(c)}}})}
+};
+window.API=API;
+
+const Chat={
+  async send(){const input=document.getElementById('chat-input');const msg=input.value.trim();if(!msg)return;input.value='';this.addMessage('user',msg);const typingId=this.addMessage('assistant','⏳ Pensando...');const response=await API.chat(msg);const typingEl=document.getElementById(typingId);if(typingEl)typingEl.querySelector('.msg-text').textContent=response;if(state.ttsEnabled&&response)API.tts(response)},
+  addMessage(role,text){const container=document.getElementById('chat-messages');const id='msg-'+Date.now();const div=document.createElement('div');div.className=`msg ${role}`;div.id=id;div.innerHTML=`<div class="msg-label">${role==='user'?'TÚ':'✦ ANIA'}</div><div class="msg-text">${text}</div>`;container.appendChild(div);container.scrollTop=container.scrollHeight;return id}
+};
+window.Chat=Chat;
+
+const Tasks={
+  add(){const input=document.getElementById('task-input');const text=input.value.trim();if(!text)return;state.tasks.push({text,done:false,id:Date.now()});input.value='';this.save();this.render()},
+  toggle(id){const t=state.tasks.find(t=>t.id===id);if(t)t.done=!t.done;this.save();this.render()},
+  remove(id){state.tasks=state.tasks.filter(t=>t.id!==id);this.save();this.render()},
+  save(){localStorage.setItem('ania_tasks',JSON.stringify(state.tasks))},
+  render(){const el=document.getElementById('tasks-list');if(!el)return;if(state.tasks.length===0){el.innerHTML='<div style="color:var(--text3)">Sin tareas</div>';return}el.innerHTML=state.tasks.map(t=>`<div class="list-item" style="${t.done?'opacity:.5':''}"><div style="cursor:pointer" onclick="Tasks.toggle(${t.id})">${t.done?'✅':'⬜'} ${t.text}</div><button class="btn danger" onclick="Tasks.remove(${t.id})">✕</button></div>`).join('')}
+};
+window.Tasks=Tasks;
+
+const AvatarManager={
+  render(){const container=document.getElementById('active-avatars');if(!container)return;if(state.avatars.length===0){container.innerHTML='<div class="no-avatars">Sin avatares. Invoca uno abajo.</div>';return}
+  container.innerHTML=state.avatars.map((av,idx)=>{const isSelected=state.selectedAvatar===av;const emoji='🧍';const currentScale=av.mesh.scale.x/av.baseScale;return`
+    <div class="avatar-card ${isSelected?'selected':''}" data-idx="${idx}">
+      <div class="avatar-card-header">
+        <div class="avatar-card-title"><span class="emoji">${emoji}</span><span>${av.name}</span></div>
+        <div class="avatar-card-actions">
+          <button title="Seleccionar" onclick="AvatarManager.select(${idx})">🎯</button>
+          <button title="Centrar" onclick="AvatarManager.center(${idx})">🏠</button>
+          <button title="Animar" onclick="AvatarManager.nextAnim(${idx})">🎭</button>
+          <button class="danger" title="Eliminar" onclick="AvatarManager.remove(${idx})">✕</button>
+        </div>
+      </div>
+      <div class="slider-row"><label>📏 Tamaño</label><input type="range" min="0.1" max="50" step="0.5" value="${currentScale.toFixed(1)}" oninput="AvatarManager.setScale(${idx},+this.value)"><span class="value" id="scale-val-${idx}">${currentScale.toFixed(1)}x</span></div>
+      <div class="slider-row"><label>🏃 Velocidad</label><input type="range" min="0.5" max="15" step="0.5" value="${av.speed}" oninput="AvatarManager.setSpeed(${idx},+this.value)"><span class="value" id="speed-val-${idx}">${av.speed.toFixed(1)}</span></div>
+    </div>`}).join('')},
+  select(idx){const av=state.avatars[idx];if(av){state.selectedAvatar=av;this.render();toast(`Seleccionado: ${av.name}`,'info')}},
+  center(idx){const av=state.avatars[idx];if(!av)return;av.mesh.position.set(0,0,0);Scene3D.controls.target.set(0,2,0);Scene3D.camera.position.set(5,8,15);Scene3D.controls.update();toast(`${av.name} centrado`,'success')},
+  nextAnim(idx){const av=state.avatars[idx];if(!av||!av.actions||av.actions.length===0){toast('Sin animaciones','warn');return}av.actions.forEach(a=>a.stop());av.currentAction=(av.currentAction+1)%av.actions.length;av.actions[av.currentAction].play();toast(`Animación ${av.currentAction+1}/${av.actions.length}`,'info')},
+  remove(idx){const av=state.avatars[idx];if(!av)return;Scene3D.scene.remove(av.mesh);state.avatars.splice(idx,1);if(state.selectedAvatar===av)state.selectedAvatar=state.avatars[0]||null;this.render();toast(`${av.name} eliminado`,'info')},
+  setScale(idx,multiplier){const av=state.avatars[idx];if(!av)return;av.mesh.scale.setScalar(av.baseScale*multiplier);const el=document.getElementById(`scale-val-${idx}`);if(el)el.textContent=multiplier.toFixed(1)+'x'},
+  setSpeed(idx,speed){const av=state.avatars[idx];if(!av)return;av.speed=speed;const el=document.getElementById(`speed-val-${idx}`);if(el)el.textContent=speed.toFixed(1)}
+};
+window.AvatarManager=AvatarManager;
+
+const Scene3D={
+  scene:null,camera:null,renderer:null,controls:null,loader:null,clock:null,particles:null,scenarioMesh:null,raycaster:null,mouse:null,collisionRay:new THREE.Raycaster(),
+
+  init(){
+    const canvas=document.getElementById('scene3d');
+    this.clock=new THREE.Clock();this.raycaster=new THREE.Raycaster();this.mouse=new THREE.Vector2();
+    this.scene=new THREE.Scene();this.scene.background=new THREE.Color(0x0a0a1a);this.scene.fog=new THREE.FogExp2(0x0a0a1a,0.015);
+    this.camera=new THREE.PerspectiveCamera(55,canvas.clientWidth/canvas.clientHeight,0.1,500);this.camera.position.set(0,10,25);
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true});this.renderer.setSize(canvas.clientWidth,canvas.clientHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.0;
+    this.controls=new OrbitControls(this.camera,canvas);this.controls.enableDamping=true;this.controls.dampingFactor=0.08;this.controls.target.set(0,2,0);
+    this.controls.maxPolarAngle=Math.PI/2.05;this.controls.minDistance=2;this.controls.maxDistance=100;
+    this.scene.add(new THREE.AmbientLight(0xffffff,0.6));
+    const dirLight=new THREE.DirectionalLight(0xffeedd,1.5);dirLight.position.set(20,30,20);dirLight.castShadow=true;
+    dirLight.shadow.mapSize.set(2048,2048);dirLight.shadow.camera.near=0.5;dirLight.shadow.camera.far=100;
+    dirLight.shadow.camera.left=-40;dirLight.shadow.camera.right=40;dirLight.shadow.camera.top=40;dirLight.shadow.camera.bottom=-40;
+    this.scene.add(dirLight);
+    this.scene.add(new THREE.PointLight(0x8b5cf6,1,30).translateX(-10).translateY(10));
+    this.scene.add(new THREE.PointLight(0x06b6d4,1,30).translateX(10).translateY(10));
+    this.createParticles();this.loader=new GLTFLoader();
+    window.addEventListener('resize',()=>this.onResize());
+    window.addEventListener('keydown',e=>{state.keys[e.key.toLowerCase()]=true;this.onKey(e)});
+    window.addEventListener('keyup',e=>state.keys[e.key.toLowerCase()]=false);
+    canvas.addEventListener('click',e=>this.onClick(e));
+    this.animate();
+  },
+
+  createParticles(){const count=1000;const geo=new THREE.BufferGeometry();const pos=new Float32Array(count*3);for(let i=0;i<count;i++){pos[i*3]=(Math.random()-.5)*80;pos[i*3+1]=Math.random()*30;pos[i*3+2]=(Math.random()-.5)*80}geo.setAttribute('position',new THREE.BufferAttribute(pos,3));this.particles=new THREE.Points(geo,new THREE.PointsMaterial({color:0x8b5cf6,size:0.1,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending}));this.scene.add(this.particles)},
+
+  loadScenario(filePath,name){
+    toast(`Cargando escenario: ${name}...`,'warn');
+    if(this.scenarioMesh)this.scene.remove(this.scenarioMesh);
+    this.loader.load('/avatar/'+filePath,(gltf)=>{
+      const mesh=gltf.scene;this.scenarioMesh=mesh;
+      mesh.rotation.x = -Math.PI / 2;
+      const box=new THREE.Box3().setFromObject(mesh);
+      const size=box.getSize(new THREE.Vector3());
+      const maxDim=Math.max(size.x,size.y,size.z);
+      const targetSize=40;const scale=(maxDim>0)?(targetSize/maxDim):1;
+      mesh.scale.setScalar(scale);
+      centerOnFloor(mesh);
+      const finalBox=new THREE.Box3().setFromObject(mesh);
+      state.scenarioBounds={minX:finalBox.min.x+2,maxX:finalBox.max.x-2,minZ:finalBox.min.z+2,maxZ:finalBox.max.z-2};
+      this.controls.maxDistance=targetSize*2.5;
+      this.camera.position.set(0,targetSize*0.4,targetSize*0.7);
+      this.controls.target.set(0,targetSize*0.1,0);this.controls.update();
+      
+      // CORRECCIÓN: Hacer materiales double-sided para que no desaparezcan
+      mesh.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;if(c.material){c.material.side=THREE.DoubleSide}}});
+      this.scene.add(mesh);
+      toast(`Escenario ${name} cargado ✓`,'success');
+      console.log(`Escenario: ${name}. Dims: X:${size.x.toFixed(1)} Y:${size.y.toFixed(1)} Z:${size.z.toFixed(1)}. Animaciones: ${gltf.animations.length}`);
+      
+      // LOG: Verificar si el escenario tiene animaciones (NPCs)
+      if(gltf.animations.length>0){
+        toast(`¡El escenario tiene ${gltf.animations.length} animaciones!`,'success');
+        console.log('Animaciones del escenario:',gltf.animations.map(a=>a.name));
+      } else {
+        console.log('El escenario NO tiene animaciones. Los NPCs son estáticos.');
+      }
+    },undefined,(err)=>{console.error(err);toast('Error cargando escenario','error')});
+  },
+
+  loadAvatar(filePath,name){
+    toast(`Invocando a ${name}...`,'info');
+    this.loader.load('/avatar/'+filePath,(gltf)=>{
+      const mesh=gltf.scene;mesh.name=name;
+      
+      // ESCALADO INTELIGENTE
+      const baseScale=smartScale(mesh,3.0);
+      mesh.scale.setScalar(baseScale);
+      centerOnFloor(mesh);
+      
+      // CORRECCIÓN: Materiales double-sided
+      mesh.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;if(c.material){c.material.side=THREE.DoubleSide}}});
+      this.scene.add(mesh);
+      
+      let mixer=null,actions=[];
+      if(gltf.animations.length>0){
+        mixer=new THREE.AnimationMixer(mesh);
+        actions=gltf.animations.map(clip=>mixer.clipAction(clip));
+        if(actions.length>0)actions[0].play();
+      }
+      
+      const avatarData={name,mesh,mixer,actions,currentAction:0,speed:3.5,baseScale:baseScale,wanderDir:new THREE.Vector3(Math.random()-.5,0,Math.random()-.5).normalize(),wanderTimer:Math.random()*3};
+      state.avatars.push(avatarData);state.selectedAvatar=avatarData;
+      toast(`${name} apareció ✓ (escala: ${baseScale.toFixed(3)})`,'success');
+      AvatarManager.render();
+      console.log(`Avatar ${name}: escala=${baseScale.toFixed(3)}, anims=${actions.length}`);
+    },undefined,(err)=>{console.error(err);toast(`Error cargando ${name}`,'error')});
+  },
+
+  // COLISIONES MEJORADAS: 3 rayos a diferentes alturas
+  checkCollision(origin,direction,distance){
+    if(!this.scenarioMesh)return false;
+    const heights=[0.3,0.8,1.5]; // Tobillo, cintura, cabeza
+    for(const h of heights){
+      const rayOrigin=origin.clone();rayOrigin.y+=h;
+      this.collisionRay.set(rayOrigin,direction.clone().normalize());
+      this.collisionRay.far=distance;
+      const intersects=this.collisionRay.intersectObject(this.scenarioMesh,true);
+      if(intersects.length>0)return true;
+    }
+    return false;
+  },
+
+  moveAvatarWithCollision(av,moveVec){
+    const origin=av.mesh.position.clone();
+    const collisionDist=0.8; // Distancia de detección
+    
+    // Intentar movimiento en X
+    if(Math.abs(moveVec.x)>0.01){
+      const dirX=new THREE.Vector3(Math.sign(moveVec.x),0,0);
+      if(!this.checkCollision(origin,dirX,collisionDist)){
+        av.mesh.position.x+=moveVec.x;
+      }
+    }
+    // Intentar movimiento en Z
+    if(Math.abs(moveVec.z)>0.01){
+      const dirZ=new THREE.Vector3(0,0,Math.sign(moveVec.z));
+      if(!this.checkCollision(origin,dirZ,collisionDist)){
+        av.mesh.position.z+=moveVec.z;
+      }
+    }
+    
+    // Mantener en el suelo (rayo hacia abajo)
+    const downOrigin=av.mesh.position.clone();downOrigin.y+=2;
+    this.collisionRay.set(downOrigin,new THREE.Vector3(0,-1,0));
+    this.collisionRay.far=5;
+    const groundHits=this.collisionRay.intersectObject(this.scenarioMesh,true);
+    if(groundHits.length>0){
+      const groundY=groundHits[0].point.y;
+      av.mesh.position.y=groundY;
+    }
+  },
+
+  removeAllAvatars(){state.avatars.forEach(a=>this.scene.remove(a.mesh));state.avatars=[];state.selectedAvatar=null;AvatarManager.render();toast('Avatares eliminados','info')},
+  setAutoWander(on){state.autoWander=on;toast(on?'Deambular ON':'Deambular OFF','info')},
+  toggleParticles(on){if(this.particles)this.particles.visible=on},
+  resetCamera(){this.camera.position.set(0,10,25);this.controls.target.set(0,2,0);this.controls.update()},
+  focusSelected(){if(!state.selectedAvatar)return;const pos=state.selectedAvatar.mesh.position;this.controls.target.set(pos.x,pos.y+1,pos.z);this.camera.position.set(pos.x+5,pos.y+5,pos.z+5);this.controls.update()},
+
+  onClick(event){const rect=this.renderer.domElement.getBoundingClientRect();this.mouse.x=((event.clientX-rect.left)/rect.width)*2-1;this.mouse.y=-((event.clientY-rect.top)/rect.height)*2+1;this.raycaster.setFromCamera(this.mouse,this.camera);const intersects=this.raycaster.intersectObjects(state.avatars.map(a=>a.mesh),true);if(intersects.length>0){let obj=intersects[0].object;while(obj.parent&&!obj.name)obj=obj.parent;const av=state.avatars.find(a=>a.mesh===obj||a.mesh.name===obj.name);if(av){state.selectedAvatar=av;toast(`Seleccionado: ${av.name}`,'info');AvatarManager.render()}}},
+  onKey(e){const key=e.key.toLowerCase();if(key==='r'&&state.selectedAvatar?.actions.length>0){const av=state.selectedAvatar;av.actions.forEach(a=>a.stop());av.currentAction=(av.currentAction+1)%av.actions.length;av.actions[av.currentAction].play()}if(key==='f')this.focusSelected();if(key===' '&&state.selectedAvatar){state.selectedAvatar.mesh.position.set(0,0,0);e.preventDefault()}},
+
+  animate(){
+    requestAnimationFrame(()=>this.animate());
+    const delta=this.clock.getDelta();const time=this.clock.getElapsedTime();
+    this.controls.update();
+    state.avatars.forEach(av=>{if(av.mixer)av.mixer.update(delta)});
+    if(state.selectedAvatar){const av=state.selectedAvatar;const speed=av.speed*delta;const moveVec=new THREE.Vector3();if(state.keys['w']||state.keys['arrowup'])moveVec.z-=speed;if(state.keys['s']||state.keys['arrowdown'])moveVec.z+=speed;if(state.keys['a']||state.keys['arrowleft'])moveVec.x-=speed;if(state.keys['d']||state.keys['arrowright'])moveVec.x+=speed;if(moveVec.length()>0){this.moveAvatarWithCollision(av,moveVec);av.mesh.rotation.y=Math.atan2(moveVec.x,moveVec.z)}}
+    if(state.autoWander){const b=state.scenarioBounds;state.avatars.forEach(av=>{av.wanderTimer-=delta;if(av.wanderTimer<=0){av.wanderDir=new THREE.Vector3(Math.random()-.5,0,Math.random()-.5).normalize();av.wanderTimer=2+Math.random()*5}const moveVec=av.wanderDir.clone().multiplyScalar(av.speed*0.6*delta);const oldPos=av.mesh.position.clone();this.moveAvatarWithCollision(av,moveVec);if(av.mesh.position.distanceTo(oldPos)<0.01){av.wanderDir.multiplyScalar(-1);av.wanderTimer=0}else{av.mesh.rotation.y=Math.atan2(av.wanderDir.x,av.wanderDir.z)}if(av.mesh.position.x<b.minX||av.mesh.position.x>b.maxX){av.wanderDir.x*=-1;av.mesh.position.x=Math.max(b.minX,Math.min(b.maxX,av.mesh.position.x))}if(av.mesh.position.z<b.minZ||av.mesh.position.z>b.maxZ){av.wanderDir.z*=-1;av.mesh.position.z=Math.max(b.minZ,Math.min(b.maxZ,av.mesh.position.z))}})}
+    if(this.particles?.visible){const pos=this.particles.geometry.attributes.position.array;for(let i=0;i<pos.length;i+=3){pos[i+1]+=Math.sin(time+i)*0.005;if(pos[i+1]>30)pos[i+1]=0}this.particles.geometry.attributes.position.needsUpdate=true}
+    this.renderer.render(this.scene,this.camera);
+  },
+  onResize(){const canvas=this.renderer.domElement;const parent=canvas.parentElement;this.camera.aspect=parent.clientWidth/parent.clientHeight;this.camera.updateProjectionMatrix();this.renderer.setSize(parent.clientWidth,parent.clientHeight)}
+};
+window.Scene3D=Scene3D;
+
+function switchPanel(name){document.querySelectorAll('.panel-overlay').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));const el=document.getElementById('panel-'+name);if(el)el.classList.add('active');const btn=document.querySelector(`.nav-btn[data-panel="${name}"]`);if(btn)btn.classList.add('active')}
+function toggleChat(){const chat=document.getElementById('chat-area');chat.classList.toggle('collapsed');const arrow=document.getElementById('chat-arrow');if(arrow)arrow.textContent=chat.classList.contains('collapsed')?'▲':'▼'}
+window.toggleChat=toggleChat;
+
+async function init(){
+  Scene3D.init();
+  document.querySelectorAll('.nav-btn').forEach(btn=>btn.addEventListener('click',()=>switchPanel(btn.dataset.panel)));
+  Scene3D.loadScenario('cafe_scene.glb','Café Principal');Scene3D.loadAvatar('ania.glb','Ania');
+  await API.getStatus();API.loadDocs();API.loadScripts();API.loadModelsList();API.loadBrainStats();API.loadAssetsList();
+  Tasks.render();setInterval(()=>API.getStatus(),10000);
+  setTimeout(()=>{const ls=document.getElementById('loading-screen');if(ls){ls.classList.add('hidden');setTimeout(()=>ls.remove(),600)}},1000);
+}
+init();
+</script>
+</body>
+</html>

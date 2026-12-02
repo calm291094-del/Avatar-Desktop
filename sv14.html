@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1d">
+<title>🌿</title>
+<style>
+:root{--bg:#0a0f1d;--panel:rgba(15,23,42,0.95);--ac:#10b981;--acg:rgba(16,185,129,.4);--tx:#f8fafc;--td:#94a3b8;--dg:#ef4444;--gd:#fbbf24}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none}
+body{background:var(--bg);color:var(--tx);overflow:hidden;height:100vh;width:100vw;touch-action:none}
+#gameCanvas{display:block;position:absolute;top:0;left:0;z-index:1;cursor:grab;touch-action:none}
+#gameCanvas:active{cursor:grabbing}
+.ui{position:absolute;z-index:10;pointer-events:none}
+.ui>*{pointer-events:auto}
+#startScreen{position:absolute;inset:0;z-index:100;background:linear-gradient(135deg,#0f172a,#1e293b);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px}
+#startScreen.hidden{display:none}
+#startScreen h1{font-size:2.5rem;background:linear-gradient(90deg,var(--ac),var(--gd));-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-align:center}
+#startScreen p{color:var(--td);max-width:620px;text-align:center;line-height:1.6;font-size:.95rem}
+.start-input{padding:14px 20px;font-size:1.1rem;background:rgba(255,255,255,.05);border:2px solid var(--ac);border-radius:12px;color:white;text-align:center;outline:none;width:min(300px,85vw)}
+.start-btn{padding:16px 40px;font-size:1.1rem;font-weight:bold;background:linear-gradient(135deg,var(--ac),#059669);border:none;border-radius:12px;color:white;cursor:pointer;box-shadow:0 10px 25px var(--acg)}
+.top-bar{top:8px;left:50%;transform:translateX(-50%);display:flex;gap:9px;padding:7px 12px;background:var(--panel);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);border-radius:14px;align-items:center;max-width:98vw;overflow-x:auto;white-space:nowrap;padding-top:max(7px,env(safe-area-inset-top));scrollbar-width:none}
+.top-bar::-webkit-scrollbar{display:none}
+.stat{display:flex;flex-direction:column;align-items:center;min-width:40px}
+.stat-val{font-size:.85rem;font-weight:bold;color:var(--ac);white-space:nowrap}
+.stat-label{font-size:.5rem;color:var(--td);text-transform:uppercase}
+.divider{width:1px;height:22px;background:rgba(255,255,255,.1);flex-shrink:0}
+.god-name{color:var(--gd);font-weight:bold;font-size:.8rem}
+.era-badge{background:linear-gradient(135deg,var(--gd),#d97706);color:#000;padding:2px 7px;border-radius:20px;font-size:.6rem;font-weight:bold}
+.icon-btn{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:.95rem;color:var(--tx);flex-shrink:0}
+.icon-btn:active{background:var(--acg)}
+.panel{position:absolute;width:280px;max-height:66vh;background:var(--panel);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+.panel-left{top:66px;left:15px}
+.panel-right{top:66px;right:15px}
+.panel-tech{top:66px;right:305px;width:300px}
+.panel-pantheon{top:66px;right:615px;width:300px}
+.panel-header{padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.1);font-weight:bold;display:flex;justify-content:space-between;align-items:center;font-size:.88rem}
+.panel-close{cursor:pointer;opacity:.6;font-size:1.15rem;padding:2px 8px}
+.panel-content{padding:10px;overflow-y:auto;flex:1;font-size:.8rem}
+.section{margin-bottom:8px;border:1px solid rgba(255,255,255,.1);border-radius:8px;overflow:hidden}
+.section-title{padding:9px 12px;background:rgba(255,255,255,.05);cursor:pointer;font-weight:bold;display:flex;justify-content:space-between;font-size:.78rem}
+.section-title::after{content:'▼';font-size:.6rem;transition:transform .3s}
+.section.active .section-title::after{transform:rotate(180deg)}
+.section-body{max-height:0;overflow:hidden;transition:max-height .3s;background:rgba(0,0,0,.2)}
+.section.active .section-body{max-height:300px;overflow-y:auto}
+.section-content{padding:8px}
+.power-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.power-btn{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:8px 4px;text-align:center;cursor:pointer;font-size:.6rem}
+.power-btn:active{background:var(--acg);border-color:var(--ac)}
+.power-btn .icon{font-size:1.15rem;display:block}
+.tech-item,.god-item,.rival-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;margin-bottom:4px;background:rgba(255,255,255,.03);font-size:.7rem}
+.tech-item.done{border-left:3px solid var(--ac)}
+.tech-item.avail{border-left:3px solid var(--gd)}
+.tech-item.locked{opacity:.45;border-left:3px solid #475569}
+.tech-item .t-ico,.god-item .t-ico{font-size:1.1rem}
+.tech-item .t-name,.god-item .t-name{flex:1}
+.tech-progress{height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden;margin-top:2px}
+.tech-progress div{height:100%;background:var(--gd)}
+.god-item.active{border-left:3px solid var(--gd);background:rgba(251,191,36,.1)}
+.god-item button{background:var(--gd);color:#000;border:none;padding:3px 8px;border-radius:5px;font-size:.6rem;cursor:pointer;font-weight:bold}
+.god-item button:disabled{background:#475569;color:#888;cursor:not-allowed}
+.rival-item{flex-direction:column;align-items:flex-start}
+.rival-item .rival-row{display:flex;justify-content:space-between;width:100%;align-items:center}
+.rival-item button{background:var(--dg);color:white;border:none;padding:3px 8px;border-radius:5px;font-size:.6rem;cursor:pointer;font-weight:bold;margin-top:4px}
+.log-entry{margin-bottom:5px;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,.03);border-left:3px solid var(--ac);font-size:.66rem;line-height:1.3}
+.log-entry.event-birth{border-left-color:#f472b6}
+.log-entry.event-death{border-left-color:var(--dg)}
+.log-entry.event-evolve{border-left-color:var(--gd)}
+.log-entry.event-hunt{border-left-color:#f59e0b}
+.log-entry.event-danger{border-left-color:#a855f7}
+.log-entry.event-trade{border-left-color:#38bdf8}
+.log-entry.event-faith{border-left-color:#e879f9}
+.log-entry.event-war{border-left-color:#dc2626}
+.log-time{font-size:.56rem;color:var(--td)}
+.popup-house{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(320px,92vw);background:var(--panel);border:2px solid var(--gd);border-radius:16px;z-index:30;display:none;flex-direction:column;max-height:64vh}
+.house-resident{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:rgba(255,255,255,.03);border-radius:6px;margin-bottom:4px;font-size:.72rem}
+.house-resident .role{color:var(--gd);font-size:.6rem;text-align:right}
+.house-resident .detail{color:var(--td);font-size:.6rem}
+.controls{bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:7px;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.ctrl-btn{padding:10px 15px;background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:12px;color:var(--tx);cursor:pointer;font-weight:bold;font-size:.78rem}
+.ctrl-btn:active{background:var(--ac)}
+.ctrl-btn.exit{background:rgba(239,68,68,.2);border-color:var(--dg);color:var(--dg)}
+.zoom-ctl{position:absolute;right:15px;top:50%;transform:translateY(-50%);z-index:12;display:flex;flex-direction:column;gap:6px}
+.zoom-btn{width:42px;height:42px;border-radius:10px;background:var(--panel);border:1px solid rgba(255,255,255,.15);color:var(--tx);font-size:1.3rem;font-weight:bold;cursor:pointer}
+.zoom-btn:active{background:var(--ac)}
+#minimapWrap{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));right:15px;z-index:12;border:2px solid rgba(255,255,255,.25);border-radius:8px;overflow:hidden;background:#000}
+#minimap{display:block;width:187px;height:136px;cursor:pointer;image-rendering:pixelated}
+#eventBanner{position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:11px 26px;border-radius:14px;font-size:.95rem;font-weight:bold;background:linear-gradient(135deg,rgba(16,185,129,.92),rgba(5,150,105,.92));box-shadow:0 8px 30px var(--acg);z-index:40;pointer-events:none;opacity:0;transition:opacity .4s;text-align:center;max-width:90vw}
+#eventBanner.show{opacity:1}
+#eventBanner.gold{background:linear-gradient(135deg,rgba(251,191,36,.95),rgba(217,119,6,.95));color:#000}
+#eventBanner.danger{background:linear-gradient(135deg,rgba(239,68,68,.95),rgba(153,27,27,.95))}
+#eventBanner.magic{background:linear-gradient(135deg,rgba(168,85,247,.95),rgba(88,28,135,.95))}
+#eventBanner.trade{background:linear-gradient(135deg,rgba(56,189,248,.95),rgba(2,132,199,.95))}
+#eventBanner.faith{background:linear-gradient(135deg,rgba(232,121,249,.95),rgba(168,85,247,.95))}
+#eventBanner.war{background:linear-gradient(135deg,rgba(220,38,38,.95),rgba(127,29,29,.95))}
+#orderBanner{position:absolute;top:110px;left:50%;transform:translateX(-50%);padding:7px 18px;border-radius:10px;font-size:.8rem;background:rgba(251,191,36,.15);border:1px solid rgba(251,191,36,.4);color:var(--gd);z-index:39;pointer-events:none;opacity:0;transition:opacity .4s}
+#orderBanner.show{opacity:1}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+@media (max-width:768px){
+  .panel{width:88vw;max-height:52vh}
+  .panel-left{left:6vw;top:60px}
+  .panel-right{right:6vw;top:60px}
+  .panel-tech{right:6vw;top:60px;width:88vw}
+  .panel-pantheon{right:6vw;top:60px;width:88vw}
+  #minimap{width:96px;height:70px}
+  .stat{min-width:34px}
+  .stat-val{font-size:.72rem}
+  .zoom-ctl{right:8px}
+}
+body.touch .icon-btn{padding:9px 12px}
+body.touch .ctrl-btn{padding:12px 16px}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>🌿 ISLA DE LOS DIOSES</h1>
+  <p>Mundo vivo estilo RTS + WorldBox con <b>panteón de 8 dioses</b> y <b>guerras entre aldeas</b>. 5 hombres y 5 mujeres con personalidad propia descubren tecnologías, construyen murallas, rezan y comercian.</p>
+  <input type="text" id="godNameInput" class="start-input" placeholder="NOMBRE DEL DIOS" maxlength="20" value="Zeus">
+  <button class="start-btn" onclick="window.Game.startGame()">🌅 DESCENDER A LA ISLA</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="ui top-bar" id="topBar" style="display:none;">
+  <div class="stat"><span class="god-name" id="uiGod">👑 Dios</span><span class="stat-label">Divinidad</span></div>
+  <div class="divider"></div>
+  <div class="stat"><span class="stat-val" id="uiTime">🕒 08:00</span><span class="stat-label">Hora</span></div>
+  <div class="stat"><span class="stat-val" id="uiWeather">🌤</span><span class="stat-label">Clima</span></div>
+  <div class="stat"><span class="era-badge" id="uiEra">Piedra</span><span class="stat-label">Era</span></div>
+  <div class="divider"></div>
+  <div class="stat"><span class="stat-val" id="uiPop">👥 10</span><span class="stat-label">Tribu</span></div>
+  <div class="stat"><span class="stat-val" id="uiFood">🍎 0</span><span class="stat-label">Comida</span></div>
+  <div class="stat"><span class="stat-val" id="uiWood">🪵 0</span><span class="stat-label">Madera</span></div>
+  <div class="stat"><span class="stat-val" id="uiStone">🪨 0</span><span class="stat-label">Piedra</span></div>
+  <div class="stat"><span class="stat-val" id="uiGold">🪙 0</span><span class="stat-label">Oro</span></div>
+  <div class="stat"><span class="stat-val" id="uiFaith">🕊️ 0</span><span class="stat-label">Fe</span></div>
+  <div class="stat"><span class="stat-val" id="uiKnowledge">🧠 0</span><span class="stat-label">Saber</span></div>
+  <div class="stat"><span class="stat-val" id="uiDefense">🛡️ 0</span><span class="stat-label">Defensa</span></div>
+  <div class="stat"><span class="stat-val" id="uiHouses">🏠 0</span><span class="stat-label">Casas</span></div>
+  <div class="stat"><span class="stat-val" id="uiRivals">⚔️ 0</span><span class="stat-label">Rivales</span></div>
+  <div class="divider"></div>
+  <button class="icon-btn" onclick="window.Game.makeRain()" title="Lluvia">🌧️</button>
+  <button class="icon-btn" onclick="window.UI.togglePanel('panelChronicles')" title="Crónicas">📜</button>
+  <button class="icon-btn" onclick="window.UI.togglePanel('panelTech')" title="Tecnologías">🧪</button>
+  <button class="icon-btn" onclick="window.UI.togglePanel('panelPantheon')" title="Panteón">🏛️</button>
+  <button class="icon-btn" onclick="window.Game.newGame()" title="Nueva partida">🔄</button>
+  <button class="icon-btn" id="btnPauseTop" onclick="window.Game.togglePause()" title="Pausa">⏸</button>
+  <button class="icon-btn" onclick="window.Game.changeSpeed(-1)" title="Lento">−</button>
+  <button class="icon-btn" onclick="window.Game.changeSpeed(1)" title="Rápido">+</button>
+</div>
+
+<div class="ui panel panel-left" id="panelChronicles" style="display:none;">
+  <div class="panel-header">📜 Crónicas <span class="panel-close" onclick="window.UI.togglePanel('panelChronicles')">✕</span></div>
+  <div class="panel-content" id="chroniclesLog"></div>
+</div>
+
+<div class="ui panel panel-right" id="panelPowers" style="display:none;">
+  <div class="panel-header">✨ Poderes <span class="panel-close" onclick="window.UI.togglePanel('panelPowers')">✕</span></div>
+  <div class="panel-content" id="powersContainer"></div>
+</div>
+
+<div class="ui panel panel-tech" id="panelTech" style="display:none;">
+  <div class="panel-header">🧪 Conocimiento <span class="panel-close" onclick="window.UI.togglePanel('panelTech')">✕</span></div>
+  <div class="panel-content" id="techList"></div>
+</div>
+
+<div class="ui panel panel-pantheon" id="panelPantheon" style="display:none;">
+  <div class="panel-header">🏛️ Panteón <span class="panel-close" onclick="window.UI.togglePanel('panelPantheon')">✕</span></div>
+  <div class="panel-content" id="pantheonList"></div>
+</div>
+
+<div class="ui popup-house" id="popupHouse">
+  <div class="panel-header">🏠 Residentes <span class="panel-close" onclick="document.getElementById('popupHouse').style.display='none'">✕</span></div>
+  <div class="panel-content" id="houseResidentsList"></div>
+</div>
+
+<div class="ui controls" id="bottomControls" style="display:none;">
+  <button class="ctrl-btn" id="btnPause" onclick="window.Game.togglePause()">⏸ PAUSA</button>
+  <button class="ctrl-btn" onclick="window.UI.togglePanel('panelPowers')">✨ PODERES</button>
+  <button class="ctrl-btn" onclick="window.UI.togglePanel('panelChronicles')">📜</button>
+  <button class="ctrl-btn" onclick="window.UI.togglePanel('panelTech')">🧪</button>
+  <button class="ctrl-btn" onclick="window.UI.togglePanel('panelPantheon')">🏛️</button>
+  <button class="ctrl-btn exit" onclick="window.Game.exitGame()">🚪 SALIR</button>
+</div>
+
+<div class="ui zoom-ctl" id="zoomCtl" style="display:none;">
+  <button class="zoom-btn" onclick="window.Cam.zoomBy(1.25)">+</button>
+  <button class="zoom-btn" onclick="window.Cam.zoomBy(0.8)">−</button>
+</div>
+
+<div id="minimapWrap" style="display:none;"><canvas id="minimap" width="110" height="80"></canvas></div>
+<div id="eventBanner"></div>
+<div id="orderBanner"></div>
+<input type="file" id="fileInput" accept=".json" style="display:none" onchange="window.Game.importSave(event)">
+
+<script>
+// ============================================================
+// 🌿 ISLA DE LOS DIOSES · IMPERIO EVOLUTIVO V5
+// + Panteón de dioses (Guerra, Amor, Cosecha, Lluvia, etc)
+// + Guerras entre aldeas vecinas (absorción de recursos y personas)
+// + Todas las características anteriores corregidas
+// ============================================================
+
+var Device = {
+    isTouch: ('ontouchstart' in window) || (navigator.maxTouchPoints > 0),
+    isMobile: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (window.innerWidth < 768)
+};
+if (Device.isTouch) document.body.classList.add('touch');
+if (Device.isMobile) document.body.classList.add('mobile');
+var DPR = Math.min(window.devicePixelRatio || 1, Device.isMobile ? 1.5 : 2);
+
+var CONFIG = {
+    W: window.innerWidth, H: window.innerHeight,
+    TICK: 16, DAY: 60000, TILE: 40, COLS: 110, ROWS: 80,
+    MARRIAGE: 0.005, BIRTH: 0.0025, AGING: 0.00028,
+    ERAS: ['Piedra','Agrícola','Bronce','Hierro','Medieval','Industrial','Moderna']
+};
+CONFIG.WORLD_W = CONFIG.COLS * CONFIG.TILE;
+CONFIG.WORLD_H = CONFIG.ROWS * CONFIG.TILE;
+
+var canvas = document.getElementById('gameCanvas');
+var ctx = canvas.getContext('2d');
+var miniCanvas = document.getElementById('minimap');
+var miniCtx = miniCanvas.getContext('2d');
+
+function resizeCanvas() {
+    CONFIG.W = window.innerWidth; CONFIG.H = window.innerHeight;
+    canvas.width = CONFIG.W * DPR; canvas.height = CONFIG.H * DPR;
+    canvas.style.width = CONFIG.W + 'px'; canvas.style.height = CONFIG.H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (window.Cam) window.Cam.clamp();
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', function() { setTimeout(resizeCanvas, 200); });
+
+function rand(a, b) { return Math.random() * (b - a) + a; }
+function randInt(a, b) { return Math.floor(rand(a, b)); }
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function pick(arr) { return arr[randInt(0, arr.length)]; }
+function SX(x) { return (x - window.Cam.x) * window.Cam.zoom; }
+function SY(y) { return (y - window.Cam.y) * window.Cam.zoom; }
+function SZ(v) { return v * window.Cam.zoom; }
+
+function hash2(x, y) {
+    var n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function smoothNoise(x, y) {
+    var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf);
+    var a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+    return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf;
+}
+function fbm(x, y) {
+    var t = 0, amp = 1, f = 1, tot = 0;
+    for (var i = 0; i < 4; i++) { t += smoothNoise(x * f, y * f) * amp; tot += amp; amp *= 0.5; f *= 2; }
+    return t / tot;
+}
+
+// ---------------- PERSONALIDADES, RASGOS, GUSTOS ----------------
+var PERSONALITIES = [
+    { id:'worker', n:'Trabajador', e:'⚒️' },
+    { id:'wise', n:'Sabio', e:'🦉' },
+    { id:'warrior', n:'Guerrero', e:'⚔️' },
+    { id:'social', n:'Sociable', e:'🎭' },
+    { id:'pious', n:'Piadoso', e:'🕊️' },
+    { id:'merchant', n:'Mercader', e:'🪙' },
+    { id:'explorer', n:'Explorador', e:'🧭' },
+    { id:'farmer', n:'Granjero', e:'🌾' }
+];
+var TRAITS = [
+    { id:'strong', n:'Fuerte', e:'💪' },
+    { id:'smart', n:'Inteligente', e:'🧠' },
+    { id:'fertile', n:'Fértil', e:'🌱' },
+    { id:'charismatic', n:'Carismático', e:'✨' },
+    { id:'brave', n:'Valiente', e:'🦁' },
+    { id:'swift', n:'Veloz', e:'⚡' },
+    { id:'sickly', n:'Enfermizo', e:'🤒' },
+    { id:'glutton', n:'Glotón', e:'🍖' }
+];
+var LIKES = ['la música','la caza','el agua','el fuego','las estrellas','la tierra','los animales','la lluvia','el oro','la fe'];
+
+var START_ROSTER = [
+    { n:'Kael', g:'M', p:'warrior', like:'la caza', age:28 },
+    { n:'Borin', g:'M', p:'worker', like:'la tierra', age:32 },
+    { n:'Darian', g:'M', p:'wise', like:'las estrellas', age:58 },
+    { n:'Tarek', g:'M', p:'explorer', like:'el agua', age:24 },
+    { n:'Oren', g:'M', p:'merchant', like:'el oro', age:30 },
+    { n:'Lyra', g:'F', p:'pious', like:'la fe', age:26 },
+    { n:'Aria', g:'F', p:'farmer', like:'la lluvia', age:27 },
+    { n:'Selene', g:'F', p:'social', like:'la música', age:25 },
+    { n:'Mira', g:'F', p:'worker', like:'los animales', age:29 },
+    { n:'Nadia', g:'F', p:'wise', like:'el fuego', age:31 }
+];
+
+// ---------------- PANTÉON ----------------
+var PANTHEON = [
+    { id:'ares', n:'Ares', e:'⚔️', domain:'Guerra', fx:'Guerreros +50% daño', cost:100 },
+    { id:'aphrodite', n:'Afrodita', e:'💖', domain:'Amor', fx:'Matrimonios y nacimientos x2', cost:80 },
+    { id:'demeter', n:'Deméter', e:'🌾', domain:'Cosecha', fx:'Granjas +80%', cost:90 },
+    { id:'poseidon', n:'Poseidón', e:'🌊', domain:'Mar', fx:'Pesca x2', cost:85 },
+    { id:'zeus', n:'Zeus', e:'⚡', domain:'Cielo', fx:'Rayos aleatorios', cost:120 },
+    { id:'athena', n:'Atenea', e:'🦉', domain:'Sabiduría', fx:'Investigación +100%', cost:100 },
+    { id:'hephaestus', n:'Hefesto', e:'🔨', domain:'Forja', fx:'Construcción +60%', cost:95 },
+    { id:'artemis', n:'Artemisa', e:'🏹', domain:'Caza', fx:'Caza +80%', cost:75 }
+];
+
+// ---------------- BASES DE DATOS ----------------
+var DB_WEAPONS = [
+    { id:'w001', n:'Garrote', e:'🪵', d:3, era:0 },
+    { id:'w002', n:'Hacha de Pedernal', e:'🪓', d:5, era:0, t:'axe' },
+    { id:'w003', n:'Arco Corto', e:'🏹', d:6, era:0 },
+    { id:'w004', n:'Lanza de Caña', e:'🔱', d:4, era:0 },
+    { id:'w005', n:'Hacha de Bronce', e:'🪓', d:12, era:1, t:'axe' },
+    { id:'w006', n:'Espada de Bronce', e:'🗡️', d:10, era:1 },
+    { id:'w007', n:'Arco Compuesto', e:'🏹', d:14, era:1 },
+    { id:'w008', n:'Pico de Bronce', e:'⛏️', d:8, era:1, t:'mine' },
+    { id:'w009', n:'Caña de Pescar', e:'🎣', d:0, era:1, t:'fish' },
+    { id:'w010', n:'Red de Pesca', e:'🕸️', d:0, era:1, t:'net' },
+    { id:'w011', n:'Bote', e:'🛶', d:0, era:1, t:'boat' },
+    { id:'w012', n:'Espada de Hierro', e:'🗡️', d:20, era:2 },
+    { id:'w013', n:'Hacha de Hierro', e:'🪓', d:22, era:2, t:'axe' },
+    { id:'w014', n:'Ballesta', e:'🏹', d:25, era:2 },
+    { id:'w015', n:'Pico de Hierro', e:'⛏️', d:12, era:2, t:'mine' },
+    { id:'w016', n:'Espada de Acero', e:'🗡️', d:35, era:3 },
+    { id:'w017', n:'Hacha de Acero', e:'🪓', d:38, era:3, t:'axe' },
+    { id:'w018', n:'Arco Élite', e:'🏹', d:40, era:3 },
+    { id:'w019', n:'Espada Divina', e:'⚔️', d:100, era:3 },
+    { id:'w020', n:'Arco de los Dioses', e:'🏹', d:90, era:3 }
+];
+
+var DB_ANIMALS = [
+    { id:'a001', n:'Conejo', e:'🐇', hp:10, m:5, sp:2, h:false, era:0, w:false },
+    { id:'a002', n:'Ciervo', e:'🦌', hp:30, m:15, sp:2.5, h:false, era:0, w:false },
+    { id:'a003', n:'Oveja', e:'🐑', hp:15, m:8, sp:1, h:false, era:0, w:false },
+    { id:'a004', n:'Jabalí', e:'🐗', hp:40, m:20, sp:1.5, h:true, era:0, w:false },
+    { id:'a005', n:'Lobo', e:'🐺', hp:50, m:10, sp:2.5, h:true, era:0, w:false },
+    { id:'a006', n:'Oso', e:'🐻', hp:100, m:40, sp:1.5, h:true, era:0, w:false },
+    { id:'a007', n:'Águila', e:'🦅', hp:20, m:5, sp:4, h:true, era:0, w:false },
+    { id:'a008', n:'Cangrejo', e:'🦀', hp:10, m:3, sp:1, h:false, era:0, w:true },
+    { id:'a009', n:'Cocodrilo', e:'🐊', hp:120, m:40, sp:1.5, h:true, era:1, w:true },
+    { id:'a010', n:'Tiburón', e:'🦈', hp:80, m:30, sp:3, h:true, era:1, w:true },
+    { id:'a011', n:'León', e:'🦁', hp:90, m:30, sp:2.5, h:true, era:1, w:false },
+    { id:'a012', n:'Tigre', e:'🐯', hp:80, m:25, sp:3, h:true, era:1, w:false },
+    { id:'a013', n:'Mamut', e:'🦣', hp:200, m:100, sp:1, h:true, era:2, w:false },
+    { id:'a014', n:'T-Rex', e:'🦖', hp:300, m:150, sp:2, h:true, era:2, w:false },
+    { id:'a015', n:'Dragón', e:'🐉', hp:500, m:200, sp:4, h:true, era:3, w:false },
+    { id:'a016', n:'Kraken', e:'🦑', hp:400, m:100, sp:2, h:true, era:3, w:true },
+    { id:'a017', n:'Fénix', e:'🔥', hp:250, m:90, sp:4, h:true, era:3, w:false },
+    { id:'a018', n:'Unicornio', e:'🦄', hp:200, m:80, sp:3, h:false, era:3, w:false },
+    { id:'a019', n:'Grifo', e:'🦅', hp:300, m:100, sp:4, h:true, era:3, w:false },
+    { id:'a020', n:'Leviatán', e:'🐋', hp:450, m:120, sp:2, h:true, era:3, w:true }
+];
+
+var DB_BUILDINGS = [
+    { id:'b001', n:'Cabaña', e:'🛖', cap:2, cw:10, cs:0, era:0 },
+    { id:'b002', n:'Casa de Madera', e:'🏠', cap:4, cw:20, cs:5, era:1 },
+    { id:'b003', n:'Casa de Piedra', e:'🏡', cap:6, cw:15, cs:40, era:2 },
+    { id:'b004', n:'Mansión', e:'🏢', cap:10, cw:50, cs:60, era:2 },
+    { id:'b005', n:'Castillo', e:'🏰', cap:20, cw:100, cs:150, era:3 },
+    { id:'b006', n:'Fogata', e:'🔥', cap:0, cw:5, cs:0, era:0 },
+    { id:'b007', n:'Pozo', e:'⛲', cap:0, cw:8, cs:10, era:0 },
+    { id:'b008', n:'Granja', e:'🌾', cap:0, cw:15, cs:0, era:0 },
+    { id:'b009', n:'Templo', e:'🏛️', cap:0, cw:25, cs:25, era:1 },
+    { id:'b010', n:'Mercado', e:'🏪', cap:0, cw:35, cs:20, era:2 },
+    { id:'b011', n:'Biblioteca', e:'📚', cap:0, cw:30, cs:20, era:2 },
+    { id:'b012', n:'Escuela', e:'🏫', cap:0, cw:40, cs:30, era:3 },
+    { id:'b013', n:'Banco', e:'🏦', cap:0, cw:40, cs:40, era:3 },
+    { id:'b014', n:'Torre', e:'🗼', cap:0, cw:10, cs:40, era:2 },
+    { id:'b015', n:'Muralla', e:'🧱', cap:0, cw:0, cs:15, era:2 },
+    { id:'b016', n:'Puerta', e:'🚪', cap:0, cw:15, cs:20, era:2 },
+    { id:'b017', n:'Muelle', e:'⚓', cap:0, cw:30, cs:0, era:1 },
+    { id:'b018', n:'Fábrica', e:'🏭', cap:0, cw:60, cs:50, era:3 },
+    { id:'b019', n:'Catedral', e:'⛪', cap:0, cw:60, cs:80, era:3 },
+    { id:'b020', n:'Maravilla', e:'🏆', cap:0, cw:150, cs:150, era:3 }
+];
+
+var TECHS = [
+    { id:'huts', n:'Choza de Guano', e:'🛖', era:0, cost:20, req:[], fx:'Vivienda básica' },
+    { id:'fire', n:'Fuego', e:'🔥', era:0, cost:50, req:[], fx:'Cocina' },
+    { id:'well_dig', n:'Excavación', e:'⛲', era:0, cost:70, req:['stone_tools'], fx:'Pozos' },
+    { id:'fishing', n:'Pesca', e:'🎣', era:0, cost:90, req:['fire'], fx:'Pescar' },
+    { id:'stone_tools', n:'Herramientas de Piedra', e:'🪓', era:0, cost:120, req:['fire'], fx:'Recolección +50%' },
+    { id:'language', n:'Lenguaje', e:'💬', era:0, cost:160, req:['stone_tools'], fx:'Enseñanza' },
+    { id:'mysticism', n:'Misticismo', e:'🌙', era:1, cost:380, req:['fire','language'], fx:'Fe y templos' },
+    { id:'agriculture', n:'Agricultura', e:'🌾', era:1, cost:300, req:['stone_tools','language'], fx:'Granjas' },
+    { id:'pottery', n:'Cerámica', e:'🏺', era:1, cost:340, req:['fire','agriculture'], fx:'Almacenaje' },
+    { id:'wood_houses', n:'Casa de Madera', e:'🏠', era:1, cost:420, req:['huts','stone_tools'], fx:'Casas madera' },
+    { id:'writing', n:'Escritura', e:'📜', era:2, cost:600, req:['language','pottery'], fx:'Biblioteca' },
+    { id:'theology', n:'Teología', e:'⛩️', era:2, cost:820, req:['writing','mysticism'], fx:'Sacerdotes' },
+    { id:'bronze', n:'Bronce', e:'⚱️', era:2, cost:700, req:['pottery','stone_tools'], fx:'Armas bronce' },
+    { id:'sailing', n:'Navegación', e:'⛵', era:2, cost:750, req:['wood_houses'], fx:'Muelles y botes' },
+    { id:'masonry', n:'Albañilería', e:'🧱', era:2, cost:850, req:['writing','bronze'], fx:'Murallas' },
+    { id:'stone_houses', n:'Casa de Piedra', e:'🏡', era:2, cost:950, req:['masonry','wood_houses'], fx:'Casas piedra' },
+    { id:'iron', n:'Hierro', e:'⚔️', era:3, cost:1200, req:['bronze','masonry'], fx:'Armas hierro' },
+    { id:'currency', n:'Moneda', e:'🪙', era:3, cost:1300, req:['writing','iron'], fx:'Mercados' },
+    { id:'philosophy', n:'Filosofía', e:'🏛️', era:3, cost:1500, req:['writing','currency'], fx:'Escuelas' },
+    { id:'gunpowder', n:'Pólvora', e:'🧨', era:4, cost:2000, req:['iron','philosophy'], fx:'Defensa' },
+    { id:'steam', n:'Vapor', e:'🚂', era:5, cost:3200, req:['gunpowder'], fx:'Industria' },
+    { id:'electricity', n:'Electricidad', e:'⚡', era:5, cost:4200, req:['steam'], fx:'Luz nocturna' }
+];
+
+var HOUSE_TIERS = [
+    { id:'hut', tech:'huts', e:'🛖', n:'Choza de Guano', cap:2, cost:{w:10,s:0,o:0}, time:260 },
+    { id:'wood_house', tech:'wood_houses', e:'🏠', n:'Casa de Madera', cap:4, cost:{w:25,s:5,o:0}, time:420 },
+    { id:'stone_house', tech:'stone_houses', e:'🏡', n:'Casa de Piedra', cap:6, cost:{w:10,s:35,o:0}, time:600 }
+];
+var SPECIALS = [
+    { id:'campfire', tech:'fire', e:'🔥', n:'Fogata', cost:{w:5,s:0,o:0}, time:140, once:true, center:true },
+    { id:'well', tech:'well_dig', e:'⛲', n:'Pozo', cost:{w:8,s:10,o:0}, time:200, once:true, center:true },
+    { id:'farm', tech:'agriculture', e:'🌾', n:'Granja', cost:{w:15,s:0,o:0}, time:260, repeat:true },
+    { id:'temple', tech:'mysticism', e:'🏛️', n:'Templo', cost:{w:25,s:25,o:0}, time:420, once:true, center:true },
+    { id:'market', tech:'currency', e:'🏪', n:'Mercado', cost:{w:35,s:20,o:0}, time:420, once:true, center:true },
+    { id:'library', tech:'writing', e:'📚', n:'Biblioteca', cost:{w:30,s:20,o:0}, time:460, once:true, center:true },
+    { id:'tower', tech:'masonry', e:'🗼', n:'Torre', cost:{w:10,s:40,o:0}, time:480, once:true },
+    { id:'dock', tech:'sailing', e:'⚓', n:'Muelle', cost:{w:30,s:0,o:0}, time:380, once:true }
+];
+var WALL_DEF = { id:'wall', e:'🧱', n:'Muralla', cost:{w:0,s:15,o:0}, time:180 };
+var GATE_DEF = { id:'gate', e:'🚪', n:'Puerta', cost:{w:15,s:20,o:0}, time:250 };
+var WALL_RADIUS = 230;
+var WALL_COUNT = 14;
+
+// ---------------- MAPA ----------------
+var WorldMap = {
+    grid: null, explored: null, miniBase: null, waterSpot: null,
+    generate: function() {
+        var C = CONFIG.COLS, R = CONFIG.ROWS;
+        this.grid = new Uint8Array(C * R);
+        this.explored = new Uint8Array(C * R);
+        for (var y = 0; y < R; y++) {
+            for (var x = 0; x < C; x++) {
+                var e = fbm(x * 0.055, y * 0.055);
+                var m = fbm(x * 0.09 + 137, y * 0.09 + 137);
+                var bx = x / C, by = y / R;
+                var edge = Math.min(bx, 1 - bx, by, 1 - by);
+                var t;
+                if (edge < 0.05 + hash2(x, y) * 0.02) t = 0;
+                else if (e < 0.36) t = 0;
+                else if (e < 0.41) t = 1;
+                else if (e > 0.74) t = (hash2(x * 3, y * 3) > 0.78 ? 5 : 4);
+                else if (m > 0.58) t = 3;
+                else t = 2;
+                this.grid[y * C + x] = t;
+            }
+        }
+        var cx = Math.floor(C / 2), cy = Math.floor(R / 2);
+        for (var y2 = cy - 7; y2 <= cy + 7; y2++)
+            for (var x2 = cx - 7; x2 <= cx + 7; x2++)
+                if (Math.hypot(x2 - cx, y2 - cy) <= 7) this.grid[y2 * C + x2] = 2;
+        var best = null, bd = 1e9;
+        for (var y3 = 0; y3 < R; y3++)
+            for (var x3 = 0; x3 < C; x3++)
+                if (this.grid[y3 * C + x3] === 0) {
+                    var d = Math.hypot(x3 - cx, y3 - cy);
+                    if (d < bd) { bd = d; best = { x: x3 * CONFIG.TILE + 20, y: y3 * CONFIG.TILE + 20 }; }
+                }
+        this.waterSpot = best;
+        this.buildMinimap();
+    },
+    tileAt: function(x, y) {
+        var c = Math.floor(x / CONFIG.TILE), r = Math.floor(y / CONFIG.TILE);
+        if (c < 0 || r < 0 || c >= CONFIG.COLS || r >= CONFIG.ROWS) return 0;
+        return this.grid[r * CONFIG.COLS + c];
+    },
+    isWater: function(x, y) { return this.tileAt(x, y) === 0; },
+    isGrass: function(x, y) { return this.tileAt(x, y) === 2; },
+    randomLand: function() {
+        for (var i = 0; i < 50; i++) {
+            var x = rand(60, CONFIG.WORLD_W - 60), y = rand(60, CONFIG.WORLD_H - 60);
+            var t = this.tileAt(x, y);
+            if (t >= 1 && t <= 3) return { x: x, y: y };
+        }
+        return { x: CONFIG.WORLD_W / 2, y: CONFIG.WORLD_H / 2 };
+    },
+    edgeLand: function() {
+        for (var i = 0; i < 60; i++) {
+            var side = randInt(0, 4), x, y;
+            if (side === 0) { x = rand(40, CONFIG.WORLD_W - 40); y = 60; }
+            else if (side === 1) { x = rand(40, CONFIG.WORLD_W - 40); y = CONFIG.WORLD_H - 60; }
+            else if (side === 2) { x = 60; y = rand(40, CONFIG.WORLD_H - 40); }
+            else { x = CONFIG.WORLD_W - 60; y = rand(40, CONFIG.WORLD_H - 40); }
+            if (!this.isWater(x, y)) return { x: x, y: y };
+        }
+        return this.randomLand();
+    },
+    buildMinimap: function() {
+        this.miniBase = document.createElement('canvas');
+        this.miniBase.width = CONFIG.COLS; this.miniBase.height = CONFIG.ROWS;
+        var mc = this.miniBase.getContext('2d');
+        var cols = ['#0c4a6e', '#fde68a', '#15803d', '#14532d', '#57534e', '#78716c'];
+        for (var y = 0; y < CONFIG.ROWS; y++)
+            for (var x = 0; x < CONFIG.COLS; x++) {
+                mc.fillStyle = cols[this.grid[y * CONFIG.COLS + x]];
+                mc.fillRect(x, y, 1, 1);
+            }
+    },
+    reveal: function(x, y, r) {
+        var c = Math.floor(x / CONFIG.TILE), ro = Math.floor(y / CONFIG.TILE);
+        for (var dy = -r; dy <= r; dy++)
+            for (var dx = -r; dx <= r; dx++)
+                if (dx * dx + dy * dy <= r * r) {
+                    var nx = c + dx, ny = ro + dy;
+                    if (nx >= 0 && ny >= 0 && nx < CONFIG.COLS && ny < CONFIG.ROWS) this.explored[ny * CONFIG.COLS + nx] = 1;
+                }
+    },
+    exploredAt: function(x, y) {
+        var c = Math.floor(x / CONFIG.TILE), r = Math.floor(y / CONFIG.TILE);
+        if (c < 0 || r < 0 || c >= CONFIG.COLS || r >= CONFIG.ROWS) return false;
+        return this.explored[r * CONFIG.COLS + c] === 1;
+    }
+};
+
+// ---------------- CÁMARA ----------------
+var Cam = {
+    x: 0, y: 0, zoom: (Device.isMobile ? 0.8 : 1),
+    keys: {}, mouseX: -100, mouseY: -100, dragging: false, moved: 0,
+    clamp: function() {
+        var maxX = Math.max(0, CONFIG.WORLD_W - CONFIG.W / this.zoom);
+        var maxY = Math.max(0, CONFIG.WORLD_H - CONFIG.H / this.zoom);
+        this.x = clamp(this.x, 0, maxX); this.y = clamp(this.y, 0, maxY);
+    },
+    centerOn: function(x, y) { this.x = x - (CONFIG.W / this.zoom) / 2; this.y = y - (CONFIG.H / this.zoom) / 2; this.clamp(); },
+    zoomBy: function(f) { this.setZoom(this.zoom * f); },
+    setZoom: function(nz) {
+        nz = clamp(nz, 0.5, 2.4);
+        var cx = this.x + (CONFIG.W / this.zoom) / 2, cy = this.y + (CONFIG.H / this.zoom) / 2;
+        this.zoom = nz;
+        this.x = cx - (CONFIG.W / nz) / 2; this.y = cy - (CONFIG.H / nz) / 2;
+        this.clamp();
+    },
+    toWorld: function(sx, sy) { return { x: sx / this.zoom + this.x, y: sy / this.zoom + this.y }; },
+    update: function() {
+        var sp = 14 / this.zoom;
+        if (this.keys['ArrowLeft'] || this.keys['a'] || this.keys['A']) this.x -= sp;
+        if (this.keys['ArrowRight'] || this.keys['d'] || this.keys['D']) this.x += sp;
+        if (this.keys['ArrowUp'] || this.keys['w'] || this.keys['W']) this.y -= sp;
+        if (this.keys['ArrowDown'] || this.keys['s'] || this.keys['S']) this.y += sp;
+        if (this.mouseX >= 0 && !this.dragging && !Device.isTouch) {
+            var m = 24;
+            if (this.mouseX < m) this.x -= 10 / this.zoom;
+            if (this.mouseX > CONFIG.W - m) this.x += 10 / this.zoom;
+            if (this.mouseY > 50 && this.mouseY < m + 50) this.y -= 10 / this.zoom;
+            if (this.mouseY > CONFIG.H - m) this.y += 10 / this.zoom;
+        }
+        this.clamp();
+    }
+};
+window.Cam = Cam;
+
+window.addEventListener('keydown', function(e) {
+    Cam.keys[e.key] = true;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].indexOf(e.key) >= 0) e.preventDefault();
+});
+window.addEventListener('keyup', function(e) { Cam.keys[e.key] = false; });
+canvas.addEventListener('mousemove', function(e) {
+    Cam.mouseX = e.clientX; Cam.mouseY = e.clientY;
+    if (Cam.dragging) { Cam.x -= e.movementX / Cam.zoom; Cam.y -= e.movementY / Cam.zoom; Cam.clamp(); Cam.moved += Math.abs(e.movementX) + Math.abs(e.movementY); }
+});
+canvas.addEventListener('mousedown', function(e) { if (e.button === 0) { Cam.dragging = true; Cam.moved = 0; } });
+window.addEventListener('mouseup', function(e) {
+    if (e.button === 0 && Cam.dragging) { Cam.dragging = false; if (Cam.moved < 6) { var w = Cam.toWorld(e.clientX, e.clientY); window.UI.clickAt(w.x, w.y); } }
+});
+canvas.addEventListener('mouseleave', function() { Cam.mouseX = -100; Cam.mouseY = -100; });
+
+var Touch = { lastX:0, lastY:0, lastDist:0, moved:0, count:0, startX:0, startY:0 };
+canvas.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    if (e.touches.length === 1) { Touch.count = 1; Touch.moved = 0; Touch.lastX = Touch.startX = e.touches[0].clientX; Touch.lastY = Touch.startY = e.touches[0].clientY; }
+    else if (e.touches.length === 2) { Touch.count = 2; Touch.lastDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+}, { passive: false });
+canvas.addEventListener('touchmove', function(e) {
+    e.preventDefault();
+    if (e.touches.length === 1 && Touch.count === 1) {
+        var t = e.touches[0]; var dx = t.clientX - Touch.lastX, dy = t.clientY - Touch.lastY;
+        Cam.x -= dx / Cam.zoom; Cam.y -= dy / Cam.zoom; Cam.clamp();
+        Touch.lastX = t.clientX; Touch.lastY = t.clientY; Touch.moved += Math.abs(dx) + Math.abs(dy);
+    } else if (e.touches.length === 2) {
+        var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        if (Touch.lastDist > 0) Cam.setZoom(Cam.zoom * (d / Touch.lastDist));
+        Touch.lastDist = d;
+    }
+}, { passive: false });
+canvas.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    if (Touch.count === 1 && Touch.moved < 12) { var w = Cam.toWorld(Touch.startX, Touch.startY); window.UI.clickAt(w.x, w.y); }
+    Touch.count = e.touches.length;
+}, { passive: false });
+miniCanvas.addEventListener('click', function(e) {
+    var r = miniCanvas.getBoundingClientRect();
+    Cam.centerOn((e.clientX - r.left) / r.width * CONFIG.WORLD_W, (e.clientY - r.top) / r.height * CONFIG.WORLD_H);
+});
+
+// ---------------- ENTIDADES ----------------
+class Entity {
+    constructor(x, y) {
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.x = x; this.y = y; this.vx = 0; this.vy = 0;
+        this.alive = true; this.facing = 1; this.isBoat = false;
+    }
+    update() {
+        var nx = this.x + this.vx, ny = this.y + this.vy;
+        if (!this.isBoat && WorldMap.isWater(nx, ny)) {
+            this.vx = 0; this.vy = 0;
+            if (WorldMap.isWater(this.x, this.y)) this.y -= 1.5;
+        } else { this.x = nx; this.y = ny; }
+        this.vx *= 0.85; this.vy *= 0.85;
+        if (Math.abs(this.vx) > 0.1) this.facing = this.vx > 0 ? 1 : -1;
+        this.x = clamp(this.x, 10, CONFIG.WORLD_W - 10);
+        this.y = clamp(this.y, 10, CONFIG.WORLD_H - 10);
+    }
+}
+
+class Resource extends Entity {
+    constructor(x, y, type, toolData) {
+        super(x, y);
+        this.type = type; this.toolData = toolData || null;
+        this.amount = type === 'tool' ? 1 : (type === 'berry' ? randInt(15, 30) : randInt(30, 60));
+        this.max = this.amount; this.regen = 0;
+    }
+    update() {
+        if (this.amount <= 0 && this.type !== 'tool') {
+            this.regen++;
+            if (this.regen > 2500) { this.amount = this.max; this.regen = 0; }
+        }
+    }
+    draw() {
+        if (this.amount <= 0 && this.type !== 'tool') return;
+        var sx = SX(this.x), sy = SY(this.y);
+        if (this.type === 'wood') {
+            ctx.fillStyle = '#78350f'; ctx.fillRect(sx - SZ(3), sy - SZ(5), SZ(6), SZ(15));
+            ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(sx, sy - SZ(14), SZ(14), 0, Math.PI * 2); ctx.fill();
+        } else if (this.type === 'stone') {
+            ctx.fillStyle = '#64748b'; ctx.beginPath(); ctx.arc(sx, sy, SZ(11), 0, Math.PI * 2); ctx.fill();
+        } else if (this.type === 'ore') {
+            ctx.fillStyle = '#57534e'; ctx.beginPath(); ctx.arc(sx, sy, SZ(11), 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f59e0b'; ctx.fillRect(sx - SZ(4), sy - SZ(3), SZ(3), SZ(3));
+        } else if (this.type === 'berry') {
+            ctx.fillStyle = '#166534'; ctx.beginPath(); ctx.arc(sx, sy - SZ(5), SZ(9), 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(sx - SZ(4), sy - SZ(6), SZ(2.5), 0, Math.PI * 2); ctx.fill();
+        } else if (this.type === 'tool') {
+            ctx.font = SZ(22) + 'px serif'; ctx.textAlign = 'center';
+            ctx.fillText(this.toolData.e, sx, sy + SZ(8));
+        }
+    }
+}
+
+class Animal extends Entity {
+    constructor(x, y, data) {
+        super(x, y);
+        this.data = data; this.hp = data.hp; this.maxHp = data.hp;
+        this.state = 'idle'; this.timer = rand(100, 300);
+        this.tx = x; this.ty = y; this.isBoat = data.w;
+    }
+    update() {
+        if (!this.alive) return;
+        this.timer--;
+        if (this.data.h) {
+            var prey = null, bd = 170, vs = window.Game.villagers;
+            for (var i = 0; i < vs.length; i++) { var d = dist(this, vs[i]); if (d < bd) { bd = d; prey = vs[i]; } }
+            if (prey) {
+                this.tx = prey.x; this.ty = prey.y;
+                if (bd < 16) {
+                    prey.hp -= 0.3;
+                    if (prey.state !== 'flee' && !(prey.weapon && prey.weapon.d > 0)) {
+                        prey.state = 'flee';
+                        prey.target = { x: prey.x + (prey.x - this.x) * 2, y: prey.y + (prey.y - this.y) * 2 };
+                        prey.timer = 70;
+                    }
+                }
+                var dx = this.tx - this.x, dy = this.ty - this.y, dd = Math.hypot(dx, dy);
+                if (dd > 5) { this.vx = (dx / dd) * this.data.sp; this.vy = (dy / dd) * this.data.sp; }
+                super.update(); return;
+            }
+        }
+        if (this.state === 'flee' && this.timer <= 0) this.state = 'idle';
+        if (this.state !== 'flee' && this.timer <= 0) {
+            var p = WorldMap.randomLand(); this.tx = p.x; this.ty = p.y; this.timer = rand(200, 500);
+        }
+        var dx2 = this.tx - this.x, dy2 = this.ty - this.y, d2 = Math.hypot(dx2, dy2);
+        if (d2 > 5) { var s = this.state === 'flee' ? 3 : this.data.sp * 0.4; this.vx = (dx2 / d2) * s; this.vy = (dy2 / d2) * s; }
+        super.update();
+    }
+    draw() {
+        if (!this.alive) return;
+        var sx = SX(this.x), sy = SY(this.y);
+        ctx.font = SZ(20) + 'px serif'; ctx.textAlign = 'center';
+        ctx.fillText(this.data.e, sx, sy);
+        if (this.hp < this.maxHp) {
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(sx - SZ(10), sy - SZ(22), SZ(20) * (this.hp / this.maxHp), SZ(3));
+        }
+    }
+}
+
+class Caravan extends Entity {
+    constructor(x, y) {
+        super(x, y);
+        this.phase = 'arriving'; this.timer = 0; this.traded = false;
+        this.emoji = pick(['🐫', '🐴', '🐪', '🛒']);
+        this.exitPoint = WorldMap.edgeLand();
+    }
+    update() {
+        if (!this.alive) return;
+        var G = window.Game, center = G.villageCenter();
+        if (this.phase === 'arriving') {
+            var dx = center.x - this.x, dy = center.y - this.y, d = Math.hypot(dx, dy);
+            if (d < 40) { this.phase = 'trading'; this.timer = 500; G.log('🐫 Caravana llegó.', 'event-trade'); window.UI.banner('🐫 ¡Caravana!', 'trade'); }
+            else { this.vx = (dx / d) * 1.4; this.vy = (dy / d) * 1.4; }
+        } else if (this.phase === 'trading') {
+            this.vx = 0; this.vy = 0; this.timer--;
+            if (!this.traded && this.timer < 400) { var r = G.caravanTrade(); this.traded = true; G.log('💱 ' + r, 'event-trade'); window.UI.banner('💱 ' + r, 'trade'); }
+            if (this.timer <= 0) this.phase = 'leaving';
+        } else if (this.phase === 'leaving') {
+            var dx2 = this.exitPoint.x - this.x, dy2 = this.exitPoint.y - this.y, d2 = Math.hypot(dx2, dy2);
+            if (d2 < 40) this.alive = false;
+            else { this.vx = (dx2 / d2) * 1.6; this.vy = (dy2 / d2) * 1.6; }
+        }
+        super.update(); WorldMap.reveal(this.x, this.y, 3);
+    }
+    draw() {
+        if (!this.alive) return;
+        var sx = SX(this.x), sy = SY(this.y);
+        ctx.font = SZ(24) + 'px serif'; ctx.textAlign = 'center'; ctx.fillText(this.emoji, sx, sy);
+        if (this.phase === 'trading') { ctx.font = SZ(12) + 'px serif'; ctx.fillText('💱', sx + SZ(10), sy - SZ(14)); }
+    }
+}
+
+class Projectile extends Entity {
+    constructor(x, y, target, dmg, type) {
+        super(x, y);
+        this.target = target; this.dmg = dmg; this.type = type;
+        this.spd = type === 'arrow' ? 7 : 5; this.life = 120;
+    }
+    update() {
+        if (!this.target || !this.target.alive) { this.alive = false; return; }
+        var dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy);
+        if (d < 16) {
+            this.target.hp -= this.dmg;
+            if (this.target.hp <= 0) {
+                this.target.alive = false;
+                var hunter = window.Game.nearestVillager(this.target.x, this.target.y, 200);
+                if (hunter) hunter.inv.m += this.target.data.m;
+                window.Game.log('🏹 Cazado: ' + this.target.data.n, 'event-hunt');
+            } else {
+                this.target.state = 'flee'; this.target.timer = 150;
+                this.target.tx = this.target.x + (this.target.x - this.x) * 3;
+                this.target.ty = this.target.y + (this.target.y - this.y) * 3;
+            }
+            this.alive = false;
+        } else { this.vx = (dx / d) * this.spd; this.vy = (dy / d) * this.spd; }
+        if (--this.life <= 0) this.alive = false;
+        super.update();
+    }
+    draw() {
+        var sx = SX(this.x), sy = SY(this.y);
+        ctx.strokeStyle = this.type === 'arrow' ? '#fbbf24' : '#cbd5e1';
+        ctx.lineWidth = SZ(2);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - this.vx * 2, sy - this.vy * 2); ctx.stroke();
+    }
+}
+
+class Building extends Entity {
+    constructor(x, y, def) {
+        super(x, y);
+        this.def = def; this.occIds = []; this.growth = 0; this.size = 34;
+    }
+    draw() {
+        var sx = SX(this.x), sy = SY(this.y), G = window.Game;
+        var col = ['#8b5cf6', '#f59e0b', '#cbd5e1', '#3b82f6', '#a855f7', '#22d3ee', '#f472b6'][clamp(G.era, 0, 6)];
+        if (this.def.cap > 0) {
+            ctx.fillStyle = col;
+            ctx.fillRect(sx - SZ(17), sy - SZ(12), SZ(34), SZ(26));
+            ctx.fillStyle = '#991b1b';
+            ctx.beginPath();
+            ctx.moveTo(sx - SZ(21), sy - SZ(12)); ctx.lineTo(sx, sy - SZ(30)); ctx.lineTo(sx + SZ(21), sy - SZ(12));
+            ctx.fill();
+            ctx.fillStyle = '#451a03'; ctx.fillRect(sx - SZ(5), sy + SZ(2), SZ(10), SZ(12));
+            ctx.fillStyle = '#fde047'; ctx.fillRect(sx + SZ(8), sy - SZ(8), SZ(6), SZ(6));
+        }
+        ctx.font = SZ(20) + 'px serif'; ctx.textAlign = 'center';
+        ctx.fillText(this.def.e, sx, sy - (this.def.cap > 0 ? SZ(34) : SZ(6)));
+        if (this.def.id === 'campfire' && (G.timeOfDay > 0.7 || G.timeOfDay < 0.3)) {
+            ctx.globalAlpha = 0.18; ctx.fillStyle = '#fb923c';
+            ctx.beginPath(); ctx.arc(sx, sy, SZ(46), 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        if (this.def.id === 'temple' && G.stock.faith > 0) {
+            ctx.globalAlpha = 0.15; ctx.fillStyle = '#e879f9';
+            ctx.beginPath(); ctx.arc(sx, sy, SZ(50), 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        if (this.def.id === 'farm' && this.growth < 100) {
+            ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(sx - SZ(15), sy + SZ(16), SZ(30), SZ(4));
+            ctx.fillStyle = '#4ade80'; ctx.fillRect(sx - SZ(15), sy + SZ(16), SZ(30) * this.growth / 100, SZ(4));
+        }
+    }
+}
+
+// ---------------- ALDEA RIVAL ----------------
+class RivalVillage {
+    constructor(x, y, name, color) {
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.x = x; this.y = y;
+        this.name = name; this.color = color;
+        this.pop = randInt(8, 15);
+        this.strength = this.pop * 3 + randInt(0, 20);
+        this.alive = true;
+        this.warCooldown = 0;
+        this.hostile = Math.random() < 0.3;
+    }
+    update() {
+        if (!this.alive) return;
+        if (this.warCooldown > 0) this.warCooldown--;
+        this.pop += 0.001;
+        this.strength = Math.floor(this.pop * 3);
+        WorldMap.reveal(this.x, this.y, 2);
+    }
+    draw() {
+        if (!this.alive) return;
+        var sx = SX(this.x), sy = SY(this.y);
+        // Aldea enemiga: edificios compactos
+        ctx.fillStyle = this.hostile ? '#7f1d1d' : this.color;
+        ctx.fillRect(sx - SZ(20), sy - SZ(15), SZ(40), SZ(30));
+        ctx.fillStyle = '#450a0a';
+        ctx.beginPath();
+        ctx.moveTo(sx - SZ(25), sy - SZ(15)); ctx.lineTo(sx, sy - SZ(35)); ctx.lineTo(sx + SZ(25), sy - SZ(15));
+        ctx.fill();
+        ctx.font = SZ(18) + 'px serif'; ctx.textAlign = 'center';
+        ctx.fillText(this.hostile ? '⚔️' : '🏘️', sx, sy - SZ(38));
+        ctx.font = 'bold ' + SZ(9) + 'px sans-serif';
+        ctx.fillStyle = this.hostile ? '#fca5a5' : '#fde68a';
+        ctx.fillText(this.name, sx, sy + SZ(22));
+        ctx.fillText('👥' + Math.floor(this.pop) + ' ⚔️' + this.strength, sx, sy + SZ(32));
+    }
+}
+
+// Tropas invasoras (guerra)
+class WarParty extends Entity {
+    constructor(x, y, targetX, targetY, fromRival, count) {
+        super(x, y);
+        this.targetX = targetX; this.targetY = targetY;
+        this.fromRival = fromRival;
+        this.count = count;
+        this.phase = 'marching';
+        this.timer = 0;
+    }
+    update() {
+        if (!this.alive) return;
+        if (this.phase === 'marching') {
+            var dx = this.targetX - this.x, dy = this.targetY - this.y, d = Math.hypot(dx, dy);
+            if (d < 40) { this.phase = 'fighting'; this.timer = 200; window.Game.log('⚔️ ¡' + this.fromRival.name + ' ataca la aldea!', 'event-war'); window.UI.banner('⚔️ ¡Invasión de ' + this.fromRival.name + '!', 'war'); }
+            else { this.vx = (dx / d) * 1.8; this.vy = (dy / d) * 1.8; }
+        } else if (this.phase === 'fighting') {
+            this.vx = 0; this.vy = 0; this.timer--;
+            // Atacar aldeanos cercanos
+            var G = window.Game;
+            for (var i = 0; i < G.villagers.length; i++) {
+                var v = G.villagers[i];
+                if (v.alive && !v.isChild && Math.hypot(v.x - this.x, v.y - this.y) < 60) {
+                    v.hp -= 0.4;
+                }
+            }
+            if (this.timer <= 0 || this.count <= 0) this.resolve();
+        }
+        super.update();
+        WorldMap.reveal(this.x, this.y, 3);
+    }
+    resolve() {
+        var G = window.Game;
+        var playerStr = G.defenseRating();
+        var rivalStr = this.count * 4;
+        if (playerStr > rivalStr) {
+            G.log('🛡️ ¡Victoria! Repelimos a ' + this.fromRival.name, 'event-war');
+            window.UI.banner('🛡️ ¡Victoria! ' + this.fromRival.name + ' derrotado', 'gold');
+            // Absorber recursos y algunos rivales
+            G.stock.food += 30; G.stock.wood += 20; G.stock.gold += 20;
+            this.fromRival.alive = false;
+            var survivors = Math.min(3, Math.floor(this.fromRival.pop / 3));
+            for (var i = 0; i < survivors; i++) {
+                var nv = new Villager(this.x + rand(-30, 30), this.y + rand(-30, 30), randInt(18, 35));
+                G.villagers.push(nv);
+                G.log('🧍 Un superviviente de ' + this.fromRival.name + ' se une', 'event-birth');
+            }
+        } else {
+            G.log('💀 ¡Derrota! ' + this.fromRival.name + ' saquea la aldea', 'event-war');
+            window.UI.banner('💀 ¡' + this.fromRival.name + ' saquea la aldea!', 'danger');
+            G.stock.food = Math.max(0, G.stock.food - 40);
+            G.stock.wood = Math.max(0, G.stock.wood - 30);
+            G.stock.gold = Math.max(0, G.stock.gold - 25);
+            // Perder algunos aldeanos (capturados)
+            var losses = Math.min(3, Math.floor(G.villagers.length / 4));
+            for (var j = 0; j < losses; j++) {
+                var candidates = G.villagers.filter(function(v) { return v.alive && !v.isChild; });
+                if (candidates.length > 0) { var v = pick(candidates); v.alive = false; G.log('😱 ' + v.name + ' fue capturado', 'event-death'); }
+            }
+        }
+        this.alive = false;
+    }
+    draw() {
+        if (!this.alive) return;
+        var sx = SX(this.x), sy = SY(this.y);
+        ctx.fillStyle = this.fromRival.color;
+        for (var i = 0; i < Math.min(this.count, 5); i++) {
+            ctx.beginPath();
+            ctx.arc(sx + Math.cos(i) * SZ(10), sy + Math.sin(i) * SZ(10), SZ(5), 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.font = SZ(16) + 'px serif'; ctx.textAlign = 'center';
+        ctx.fillText('⚔️', sx, sy - SZ(10));
+    }
+}
+
+// ---------------- ALDEANO ----------------
+class Villager extends Entity {
+    constructor(x, y, age, opts) {
+        super(x, y);
+        opts = opts || {};
+        this.name = opts.name || window.Game.genName();
+        this.gender = opts.gender || (Math.random() > 0.5 ? 'M' : 'F');
+        this.age = age || 0; this.maxAge = randInt(60, 90);
+        this.hp = 100; this.hunger = 100; this.energy = 100; this.social = 100; this.mood = 100;
+        this.state = 'idle'; this.target = null; this.timer = randInt(10, 60);
+        this.spouseId = null; this.houseId = null; this.isChief = false; this.believer = false;
+        this.inv = { w: 0, s: 0, o: 0, f: 0, m: 0 };
+        this.weapon = null;
+        this.skills = { hunt: 0, fish: 0, farm: 0, build: 0, social: 0, wisdom: 0 };
+        this.profession = 'Ocioso';
+        this.known = ['huts'];
+        this.pers = opts.pers || pick(PERSONALITIES);
+        this.traits = opts.traits || [pick(TRAITS).id, pick(TRAITS).id];
+        this.like = opts.like || pick(LIKES);
+        this.skinColor = 'hsl(' + rand(20, 40) + ',' + rand(40, 60) + '%,' + rand(40, 60) + '%)';
+        this.shirtColor = 'hsl(' + rand(0, 360) + ',50%,40%)';
+        if (this.hasTrait('sickly')) this.hp = 70;
+    }
+    get isChild() { return this.age < 16; }
+    get isElder() { return this.age >= 55; }
+    hasTrait(id) { return this.traits.indexOf(id) >= 0; }
+    persIs(id) { return this.pers && this.pers.id === id; }
+
+    update() {
+        if (!this.alive) return;
+        var G = window.Game;
+        this.age += CONFIG.AGING;
+        if (this.age >= this.maxAge) { this.die('vejez'); return; }
+        this.isBoat = this.weapon && this.weapon.t === 'boat';
+        var hungerRate = 0.0038 * (this.hasTrait('glutton') ? 1.4 : 1) * (G.hasBuilding('well') ? 0.8 : 1);
+        if (!this.isChild) { this.hunger -= hungerRate; this.energy -= 0.0025; }
+        this.social -= 0.0015;
+        if (this.hunger < 30 || this.energy < 25) this.mood -= 0.003;
+        else if (this.social > 60 && this.hunger > 60) this.mood = Math.min(100, this.mood + 0.012);
+        if (this.believer) this.mood = Math.min(100, this.mood + 0.004);
+        if (G.plagueTimer > 0) { this.hp -= 0.06; }
+        if (this.hunger <= 0) this.hp -= 0.15;
+        if (this.hp <= 0) { this.die(this.hunger <= 0 ? 'hambre' : 'heridas'); return; }
+        WorldMap.reveal(this.x, this.y, this.isChild ? 2 : 3);
+        this.timer--;
+        var targetBad = !this.target || (this.target instanceof Entity && !this.target.alive) || (this.target instanceof Resource && this.target.amount <= 0);
+        if (this.timer <= 0 || targetBad) this.decide();
+        this.act();
+        super.update();
+    }
+
+    nearestResource(type, radius) {
+        var best = null, bd = radius || 900, rs = window.Game.resources;
+        for (var i = 0; i < rs.length; i++) { var r = rs[i]; if (r.type !== type || r.amount <= 0) continue; var d = dist(this, r); if (d < bd) { bd = d; best = r; } }
+        return best;
+    }
+
+    followOrder(order) {
+        var G = window.Game;
+        if (order.task === 'food') {
+            if (this.weapon && this.weapon.d > 0) { var prey = G.nearestAnimal(this.x, this.y, 700); if (prey) { this.state = 'hunt'; this.target = prey; this.timer = 220; this.profession = 'Cazador'; return true; } }
+            var berry = this.nearestResource('berry', 900); if (berry) { this.state = 'gather_f'; this.target = berry; this.timer = 200; this.profession = 'Recolector'; return true; }
+        } else if (order.task === 'wood') { var w = this.nearestResource('wood', 1200); if (w) { this.state = 'gather_w'; this.target = w; this.timer = 220; this.profession = 'Leñador'; return true; } }
+        else if (order.task === 'stone') { var s = this.nearestResource('stone', 1200); if (s) { this.state = 'gather_s'; this.target = s; this.timer = 220; this.profession = 'Cantero'; return true; } }
+        else if (order.task === 'defense') { if (this.weapon && this.weapon.d > 0) { var th = G.nearestHostile(this.x, this.y, 700); if (th) { this.state = 'hunt'; this.target = th; this.timer = 200; this.profession = 'Guerrero'; return true; } } }
+        else if (order.task === 'faith') { var tp = G.nearestBuilding('temple', this.x, this.y, 9999999); if (tp) { this.state = 'pray'; this.target = tp; this.timer = 240; this.profession = 'Fiel'; return true; } }
+        else if (order.task === 'trade') { var mk = G.nearestBuilding('market', this.x, this.y, 9999999); if (mk) { this.state = 'trade'; this.target = mk; this.timer = 240; this.profession = 'Mercader'; return true; } }
+        else if (order.task === 'research') { var lab = G.nearestBuilding('library', this.x, this.y, 9999999) || G.nearestBuilding('campfire', this.x, this.y, 9999999); if (lab) { this.state = 'research'; this.target = lab; this.timer = 260; this.profession = 'Sabio'; return true; } }
+        else if (order.task === 'build' && window.Brain.project) { this.state = 'build'; this.target = { x: window.Brain.project.x, y: window.Brain.project.y }; this.timer = 240; this.profession = 'Constructor'; return true; }
+        return false;
+    }
+
+    decide() {
+        var G = window.Game, S = G.stock, T = G.techs, B = window.Brain, pop = G.villagers.length;
+        // Amenaza (animal o tropa invasora)
+        var threat = null, td = 150;
+        for (var i = 0; i < G.animals.length; i++) { var a = G.animals[i]; if (!a.alive || !a.data.h) continue; var d0 = dist(this, a); if (d0 < td) { td = d0; threat = a; } }
+        for (var w = 0; w < G.warParties.length; w++) { var wp = G.warParties[w]; if (!wp.alive) continue; var dw = dist(this, wp); if (dw < td) { td = dw; threat = wp; } }
+        if (threat) {
+            if (this.weapon && this.weapon.d > 0) { this.state = 'hunt'; this.target = threat; this.timer = 130; this.profession = 'Guerrero'; }
+            else { this.state = 'flee'; this.target = { x: this.x + (this.x - threat.x) * 2, y: this.y + (this.y - threat.y) * 2 }; this.timer = 70; }
+            return;
+        }
+        if (this.isChild) {
+            var mentor = null;
+            for (var j = 0; j < G.villagers.length; j++) { var v2 = G.villagers[j]; if (v2 !== this && !v2.isChild && v2.alive && v2.known.length > 1) { mentor = v2; break; } }
+            if (mentor && Math.random() < 0.6) { this.state = 'learn'; this.target = mentor; this.timer = 220; }
+            else { this.state = 'play'; this.target = WorldMap.randomLand(); this.timer = 180; }
+            return;
+        }
+        if (G.timeOfDay > 0.78 || G.timeOfDay < 0.22) { this.state = 'sleep'; this.target = G.houseOf(this) || G.villageCenter(); this.timer = 160; this.profession = 'Durmiendo'; return; }
+        if (this.hunger < 35) { this.state = 'eat'; this.target = this; this.timer = 40; return; }
+        if (this.energy < 25) { this.state = 'sleep'; this.target = G.houseOf(this) || G.villageCenter(); this.timer = 160; return; }
+        if (!this.weapon) { var tool = this.nearestResource('tool', 400); if (tool) { this.state = 'pickup'; this.target = tool; this.timer = 120; return; } }
+        if (B.project && Math.random() < 0.6) { this.state = 'build'; this.target = { x: B.project.x, y: B.project.y }; this.timer = 240; this.profession = 'Constructor'; return; }
+        // Orden del jefe
+        var order = G.chiefOrder;
+        if (order && Math.random() < G.obedience()) { if (this.followOrder(order)) return; }
+        // Religión
+        if (T['mysticism'] && G.hasBuilding('temple')) {
+            var temple = G.nearestBuilding('temple', this.x, this.y, 9999999);
+            var prayChance = (T['theology'] && this.skills.wisdom > 2) ? 0.5 : (this.persIs('pious') ? 0.45 : 0.2);
+            if (Math.random() < prayChance && temple) { this.state = 'pray'; this.target = temple; this.timer = 240; this.profession = 'Fiel'; return; }
+        }
+        // Comercio
+        if (T['currency'] && G.hasBuilding('market') && Math.random() < (this.persIs('merchant') ? 0.5 : 0.28)) {
+            var market = G.nearestBuilding('market', this.x, this.y, 9999999);
+            if (market) { this.state = 'trade'; this.target = market; this.timer = 240; this.profession = 'Mercader'; return; }
+        }
+        // Granjas
+        if (T['agriculture']) {
+            var farm = G.nearestBuilding('farm', this.x, this.y, 700);
+            if (farm && (farm.growth >= 100 || (S.food < pop * 4 && Math.random() < 0.5))) { this.state = 'farm'; this.target = farm; this.timer = 220; this.profession = 'Granjero'; return; }
+        }
+        if (S.food < pop * 2) {
+            if (this.weapon && (this.weapon.t === 'fish' || this.weapon.t === 'net')) { this.state = 'fish'; this.target = G.waterSpot || G.villageCenter(); this.timer = 240; this.profession = 'Pescador'; return; }
+            if (this.weapon && this.weapon.d > 0) { var prey = G.nearestAnimal(this.x, this.y, 600); if (prey) { this.state = 'hunt'; this.target = prey; this.timer = 220; this.profession = 'Cazador'; return; } }
+            var berry = this.nearestResource('berry', 900); if (berry) { this.state = 'gather_f'; this.target = berry; this.timer = 200; this.profession = 'Recolector'; return; }
+        }
+        if (S.wood < 60 || B.wantW) { var wood = this.nearestResource('wood', 1200); if (wood) { this.state = 'gather_w'; this.target = wood; this.timer = 220; this.profession = 'Leñador'; return; } }
+        if (S.stone < 45 || B.wantS) { var stone = this.nearestResource('stone', 1200); if (stone) { this.state = 'gather_s'; this.target = stone; this.timer = 220; this.profession = 'Cantero'; return; } }
+        if ((T['bronze'] || T['iron']) && S.ore < 30) { var ore = this.nearestResource('ore', 1400); if (ore) { this.state = 'gather_o'; this.target = ore; this.timer = 240; this.profession = 'Minero'; return; } }
+        if (this.weapon && this.weapon.t === 'axe') { var w2 = this.nearestResource('wood', 1200); if (w2) { this.state = 'gather_w'; this.target = w2; this.timer = 240; this.profession = 'Leñador'; return; } }
+        if (this.weapon && this.weapon.t === 'mine') { var o2 = this.nearestResource('ore', 1400) || this.nearestResource('stone', 1200); if (o2) { this.state = o2.type === 'ore' ? 'gather_o' : 'gather_s'; this.target = o2; this.timer = 240; this.profession = 'Minero'; return; } }
+        if (this.weapon && (this.weapon.t === 'fish' || this.weapon.t === 'net')) { this.state = 'fish'; this.target = G.waterSpot || G.villageCenter(); this.timer = 260; this.profession = 'Pescador'; return; }
+        if (this.weapon && this.weapon.d > 0 && Math.random() < 0.5) { var prey2 = G.nearestAnimal(this.x, this.y, 800); if (prey2) { this.state = 'hunt'; this.target = prey2; this.timer = 240; this.profession = 'Cazador'; return; } }
+        var researchers = 0;
+        for (var k = 0; k < G.villagers.length; k++) if (G.villagers[k].state === 'research') researchers++;
+        var hasLab = G.nearestBuilding('library', this.x, this.y, 9999999) || G.nearestBuilding('campfire', this.x, this.y, 9999999);
+        if (researchers < 2 && (hasLab || G.hasBuilding('campfire')) && Math.random() < (this.persIs('wise') ? 0.7 : 0.45)) {
+            this.state = 'research'; this.target = hasLab || G.nearestBuilding('campfire', this.x, this.y, 9999999) || G.villageCenter(); this.timer = 260; this.profession = 'Sabio'; return;
+        }
+        if (this.social < 55 || (this.known.length > 2 && Math.random() < 0.25)) {
+            var friend = null;
+            for (var q = 0; q < G.villagers.length; q++) { var vv = G.villagers[q]; if (vv !== this && vv.alive && !vv.isChild) { friend = vv; break; } }
+            if (friend) { this.state = (this.known.length > friend.known.length) ? 'teach' : 'social'; this.target = friend; this.timer = 180; this.profession = this.state === 'teach' ? 'Maestro' : 'Social'; return; }
+        }
+        if (Math.random() < (this.persIs('explorer') ? 0.3 : 0.14)) { this.state = 'explore'; this.target = WorldMap.randomLand(); this.timer = 500; this.profession = 'Explorador'; return; }
+        this.state = 'wander'; this.target = WorldMap.randomLand(); this.timer = randInt(120, 260); this.profession = 'Aldeano';
+    }
+
+    act() {
+        if (!this.target) return;
+        var G = window.Game, S = G.stock, B = window.Brain;
+        var d = dist(this, this.target);
+        var mult = G.gatherMult();
+        if (d > 22) {
+            var dx = this.target.x - this.x, dy = this.target.y - this.y;
+            var spd = this.isElder ? 1 : (this.isChild ? 1.3 : 1.7);
+            if (this.state === 'flee') spd = 2.4;
+            if (this.hasTrait('swift')) spd *= 1.2;
+            this.vx = (dx / d) * spd; this.vy = (dy / d) * spd;
+            return;
+        }
+        this.vx = 0; this.vy = 0;
+        var eff = this.mood > 50 ? 1 : 0.55;
+        var gatherMult = mult * eff * (this.persIs('worker') ? 1.3 : 1) * (this.hasTrait('strong') ? 1.2 : 1);
+
+        if (this.state === 'pickup' && this.target.type === 'tool') { this.weapon = this.target.toolData; this.target.alive = false; G.log('🛠️ ' + this.name + ' tomó ' + this.weapon.n, 'event-evolve'); }
+        else if (this.state === 'eat') {
+            if (S.food >= 1) { S.food -= 1; this.hunger = G.techs['fire'] ? 100 : 85; }
+            else if (this.inv.f > 0) { this.inv.f--; this.hunger = 90; }
+            else if (this.inv.m > 0) { this.inv.m--; this.hunger = 75; }
+            else { var berry = this.nearestResource('berry', 250); if (berry) { berry.amount -= 4; this.hunger = 80; } }
+        }
+        else if (this.state === 'sleep') { this.energy = Math.min(100, this.energy + 0.6 * eff); if (this.energy >= 99) { this.state = 'idle'; this.timer = 0; } }
+        else if (this.state === 'play') { this.social = Math.min(100, this.social + 0.4); this.skills.social += 0.01; }
+        else if (this.state === 'learn' && this.target instanceof Villager) {
+            this.social = Math.min(100, this.social + 0.3); this.skills.wisdom += 0.02;
+            if (Math.random() < 0.02 && this.target.known.length > 0) {
+                var t = pick(this.target.known);
+                if (this.known.indexOf(t) < 0) this.known.push(t);
+            }
+        }
+        else if (this.state === 'pray') {
+            S.faith += 0.06 * eff * (G.techs['theology'] ? 1.5 : 1) * (this.persIs('pious') ? 1.5 : 1);
+            this.mood = Math.min(100, this.mood + 0.05); this.social = Math.min(100, this.social + 0.2);
+            if (!this.believer && Math.random() < 0.012) { this.believer = true; G.log('🕊️ ' + this.name + ' abrazó la fe', 'event-faith'); }
+        }
+        else if (this.state === 'trade') { S.gold += 0.04 * eff * (G.techs['banking'] ? 2 : 1) * (this.persIs('merchant') ? 1.5 : 1); this.skills.social += 0.01; }
+        else if (this.state === 'social' || this.state === 'teach') {
+            if (this.target instanceof Villager) {
+                this.social = Math.min(100, this.social + 1); this.target.social = Math.min(100, this.target.social + 1);
+                this.skills.social += 0.01; G.stock.knowledge += 0.02 * G.knowledgeMult();
+                var convMult = this.persIs('social') ? 2 : 1;
+                if (this.state === 'teach' && this.known.length > 0 && Math.random() < 0.025 * convMult) {
+                    var tk = pick(this.known);
+                    if (this.target.known.indexOf(tk) < 0) this.target.known.push(tk);
+                }
+                if (this.believer && !this.target.believer && Math.random() < 0.008 * convMult) { this.target.believer = true; }
+                var charm = (this.hasTrait('charismatic') ? 2 : 1) * (this.target.hasTrait('charismatic') ? 1.5 : 1);
+                var marriageBoost = G.activeGod('aphrodite') ? 3 : 1;
+                if (!this.spouseId && !this.target.spouseId && !this.isChild && !this.target.isChild && this.gender !== this.target.gender && Math.random() < CONFIG.MARRIAGE * charm * marriageBoost) {
+                    this.spouseId = this.target.id; this.target.spouseId = this.id;
+                    G.log('💍 ' + this.name + ' y ' + this.target.name + ' se casaron', 'event-birth');
+                    window.UI.banner('💍 ¡Boda! ' + this.name + ' y ' + this.target.name, 'magic');
+                }
+            }
+        }
+        else if (this.state === 'research') {
+            var bonus = this.isElder ? 3 : 1;
+            G.stock.knowledge += 0.05 * bonus * G.knowledgeMult() * eff * (this.persIs('wise') ? 1.5 : 1) * (this.hasTrait('smart') ? 1.2 : 1);
+            this.skills.wisdom += 0.02;
+        }
+        else if (this.state === 'build' && B.project) {
+            var buildBoost = G.activeGod('hephaestus') ? 1.6 : 1;
+            B.work(0.25 * (1 + this.skills.build) * eff * buildBoost);
+            this.skills.build += 0.012;
+        }
+        else if (this.state === 'farm' && this.target.def && this.target.def.id === 'farm') {
+            var farmBoost = G.activeGod('demeter') ? 1.8 : 1;
+            if (this.target.growth >= 100) { this.target.growth = 0; var yieldF = 14 * farmBoost; S.food += yieldF; this.inv.f += 2; this.skills.farm += 0.04; }
+            else { this.target.growth += 0.2 * eff * (G.weather === 'rain' ? 2 : 1) * (this.persIs('farmer') ? 1.3 : 1) * farmBoost; this.skills.farm += 0.01; }
+        }
+        else if (this.state === 'fish') {
+            var fishBoost = G.activeGod('poseidon') ? 2 : 1;
+            if (WorldMap.isWater(this.x, this.y) || WorldMap.isWater(this.x, this.y + 30)) {
+                var yF = (this.weapon.t === 'net' ? 0.5 : 0.25) * eff * (this.isBoat ? 2 : 1) * fishBoost;
+                this.inv.f += yF; this.skills.fish += 0.015;
+            }
+        }
+        else if (this.state === 'hunt' && (this.target instanceof Animal || this.target instanceof WarParty)) {
+            if (this.target.alive && this.weapon && this.weapon.d > 0) {
+                var warBoost = G.activeGod('ares') ? 1.5 : 1;
+                var huntBoost = G.activeGod('artemis') ? 1.8 : 1;
+                var dmg = this.weapon.d * eff * (1 + this.skills.hunt * 0.1) * (this.persIs('warrior') ? 1.3 : 1) * warBoost * huntBoost;
+                var pType = (this.weapon.e === '🏹') ? 'arrow' : 'spear';
+                G.projectiles.push(new Projectile(this.x, this.y, this.target, dmg, pType));
+                this.skills.hunt += 0.02; this.timer = 55;
+                if (this.target instanceof WarParty) this.target.count -= 0.5;
+            }
+        }
+        else if (this.state === 'gather_w' && this.target.type === 'wood') { var yW = 2.2 * gatherMult * (this.weapon && this.weapon.t === 'axe' ? 2 : 1); this.inv.w += yW; this.target.amount -= yW; this.skills.build += 0.008; }
+        else if (this.state === 'gather_s' && this.target.type === 'stone') { var yS = 2 * gatherMult; this.inv.s += yS; this.target.amount -= yS; }
+        else if (this.state === 'gather_o' && this.target.type === 'ore') { var yO = 1.5 * gatherMult * (this.weapon && this.weapon.t === 'mine' ? 2 : 1); this.inv.o += yO; this.target.amount -= yO; }
+        else if (this.state === 'gather_f' && this.target.type === 'berry') { var yB = 3 * eff; this.inv.f += yB; this.target.amount -= yB; }
+
+        var carry = this.inv.w + this.inv.s + this.inv.o + this.inv.f + this.inv.m;
+        if (carry >= 8 && ['gather_w', 'gather_s', 'gather_o', 'gather_f', 'fish', 'hunt'].indexOf(this.state) >= 0) { this.state = 'deposit'; this.target = G.villageCenter(); this.timer = 300; }
+        else if (this.state === 'deposit') { S.wood += this.inv.w; S.stone += this.inv.s; S.ore += this.inv.o; S.food += this.inv.f + this.inv.m; this.inv = { w: 0, s: 0, o: 0, f: 0, m: 0 }; this.state = 'idle'; this.timer = 5; }
+    }
+
+    die(cause) {
+        this.alive = false;
+        var G = window.Game;
+        G.log('💀 ' + this.name + ' murió de ' + cause + ' (' + Math.floor(this.age) + ' años)', 'event-death');
+        for (var i = 0; i < G.villagers.length; i++) if (G.villagers[i].spouseId === this.id) G.villagers[i].spouseId = null;
+        if (this.isChief) G.assignChief();
+        for (var j = 0; j < G.buildings.length; j++) { var b = G.buildings[j]; b.occIds = b.occIds.filter(function(id) { return id !== this.id; }.bind(this)); }
+    }
+
+    draw() {
+        if (!this.alive) return;
+        var sx = SX(this.x), sy = SY(this.y);
+        var cs = this.isChild ? 0.65 : 1;
+        if (this.isBoat && WorldMap.isWater(this.x, this.y)) { ctx.font = SZ(26) + 'px serif'; ctx.textAlign = 'center'; ctx.fillText('🛶', sx, sy + SZ(8)); }
+        else {
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(sx, sy + SZ(3), SZ(6), SZ(3), 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(sx - SZ(3) * cs, sy - SZ(2), SZ(2) * cs, SZ(6) * cs); ctx.fillRect(sx + SZ(1) * cs, sy - SZ(2), SZ(2) * cs, SZ(6) * cs);
+        }
+        ctx.fillStyle = this.shirtColor; ctx.fillRect(sx - SZ(4) * cs, sy - SZ(10) * cs, SZ(8) * cs, SZ(10) * cs);
+        ctx.fillStyle = this.skinColor; ctx.beginPath(); ctx.arc(sx, sy - SZ(14) * cs, SZ(4) * cs, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = this.skinColor; ctx.lineWidth = SZ(2) * cs;
+        var working = ['gather_w', 'gather_s', 'gather_o', 'gather_f', 'build', 'farm', 'hunt', 'fish'].indexOf(this.state) >= 0;
+        if (working) { var swing = Math.sin(window.Game.time / 100) * SZ(5); ctx.beginPath(); ctx.moveTo(sx, sy - SZ(8) * cs); ctx.lineTo(sx + this.facing * SZ(8) * cs, sy - SZ(5) * cs + swing); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.moveTo(sx, sy - SZ(8) * cs); ctx.lineTo(sx + this.facing * SZ(5) * cs, sy - SZ(2) * cs); ctx.stroke(); }
+        if (this.weapon) { ctx.font = SZ(11) * cs + 'px serif'; ctx.textAlign = 'center'; ctx.fillText(this.weapon.e, sx + this.facing * SZ(9), sy - SZ(4)); }
+        if (this.isChief) {
+            ctx.fillStyle = '#fbbf24'; ctx.beginPath();
+            ctx.moveTo(sx - SZ(4), sy - SZ(18) * cs); ctx.lineTo(sx - SZ(2), sy - SZ(22) * cs);
+            ctx.lineTo(sx, sy - SZ(19) * cs); ctx.lineTo(sx + SZ(2), sy - SZ(22) * cs);
+            ctx.lineTo(sx + SZ(4), sy - SZ(18) * cs); ctx.fill();
+        }
+        if (this.believer && this.state === 'pray') { ctx.font = SZ(10) + 'px serif'; ctx.textAlign = 'center'; ctx.fillText('🕊️', sx, sy - SZ(24)); }
+    }
+}
+
+// ---------------- CEREBRO ----------------
+var Brain = {
+    project: null, thinkTimer: 100, wantW: false, wantS: false, wantO: false,
+    hasSpecial: function(id) { for (var i = 0; i < window.Game.buildings.length; i++) if (window.Game.buildings[i].def.id === id) return true; return false; },
+    countSpecial: function(id) { var n = 0; for (var i = 0; i < window.Game.buildings.length; i++) if (window.Game.buildings[i].def.id === id) n++; return n; },
+    housingCap: function() { var c = 0; for (var i = 0; i < window.Game.buildings.length; i++) c += window.Game.buildings[i].def.cap || 0; return c; },
+    think: function() {
+        var G = window.Game, S = G.stock, T = G.techs;
+        if (this.project) return;
+        this.wantW = false; this.wantS = false; this.wantO = false;
+        var pop = G.villagers.length;
+        if (this.housingCap() < pop + 2) {
+            var tier = null;
+            for (var i = HOUSE_TIERS.length - 1; i >= 0; i--) if (T[HOUSE_TIERS[i].tech]) { tier = HOUSE_TIERS[i]; break; }
+            if (tier) {
+                if (this.canAfford(tier.cost)) { var spot = this.findSpot(60, 200); if (spot) { this.start({ def: tier, kind: 'house' }, spot.x, spot.y, null); return; } }
+                else this.markWant(tier.cost);
+            }
+        }
+        for (var h = 0; h < HOUSE_TIERS.length - 1; h++) {
+            var cur = HOUSE_TIERS[h], nxt = HOUSE_TIERS[h + 1];
+            if (!T[nxt.tech]) continue;
+            var old = null;
+            for (var j = 0; j < G.buildings.length; j++) if (G.buildings[j].def.id === cur.id) { old = G.buildings[j]; break; }
+            if (old && this.canAfford(nxt.cost)) { this.start({ def: nxt, kind: 'upgrade' }, old.x, old.y, old); return; }
+        }
+        for (var k = 0; k < SPECIALS.length; k++) {
+            var sp = SPECIALS[k];
+            if (!T[sp.tech]) continue;
+            if (sp.once && this.hasSpecial(sp.id)) continue;
+            if (sp.id === 'farm' && this.countSpecial('farm') >= Math.ceil(pop / 4)) continue;
+            if (sp.id === 'dock' && !WorldMap.waterSpot) continue;
+            if (this.canAfford(sp.cost)) {
+                var spot2;
+                if (sp.id === 'dock') spot2 = { x: WorldMap.waterSpot.x, y: WorldMap.waterSpot.y };
+                else if (sp.center) spot2 = this.findSpot(20, 90);
+                else spot2 = this.findSpot(60, 180);
+                if (spot2) { this.start({ def: sp, kind: 'special' }, spot2.x, spot2.y, null); return; }
+            } else this.markWant(sp.cost);
+        }
+        // Murallas
+        if (T['masonry'] && this.hasSpecial('campfire')) {
+            var slots = G.wallSlots();
+            var target = null, def = WALL_DEF;
+            for (var si = 0; si < slots.length; si++) { if (!slots[si].gate && !G.isSlotBuilt(slots[si])) { target = slots[si]; break; } }
+            if (!target) { for (var gi = 0; gi < slots.length; gi++) { if (slots[gi].gate && !G.isSlotBuilt(slots[gi])) { target = slots[gi]; def = GATE_DEF; break; } } }
+            if (target && this.canAfford(def.cost)) { this.start({ def: def, kind: 'special' }, target.x, target.y, null); return; }
+            else if (target) this.markWant(def.cost);
+        }
+        this.craftTools();
+    },
+    markWant: function(cost) { if (cost.w && window.Game.stock.wood < cost.w) this.wantW = true; if (cost.s && window.Game.stock.stone < cost.s) this.wantS = true; if (cost.o && window.Game.stock.ore < cost.o) this.wantO = true; },
+    canAfford: function(cost) { var S = window.Game.stock; return S.wood >= (cost.w || 0) && S.stone >= (cost.s || 0) && S.ore >= (cost.o || 0); },
+    pay: function(cost) { var S = window.Game.stock; S.wood -= (cost.w || 0); S.stone -= (cost.s || 0); S.ore -= (cost.o || 0); },
+    findSpot: function(minR, maxR) {
+        var c = window.Game.villageCenter();
+        for (var i = 0; i < 30; i++) {
+            var ang = rand(0, Math.PI * 2), r = rand(minR, maxR);
+            var x = c.x + Math.cos(ang) * r, y = c.y + Math.sin(ang) * r;
+            if (!WorldMap.isGrass(x, y)) continue;
+            var clash = false;
+            for (var j = 0; j < window.Game.buildings.length; j++) if (Math.hypot(window.Game.buildings[j].x - x, window.Game.buildings[j].y - y) < 45) { clash = true; break; }
+            if (!clash) return { x: x, y: y };
+        }
+        return null;
+    },
+    start: function(info, x, y, target) { this.pay(info.def.cost); this.project = { def: info.def, kind: info.kind, x: x, y: y, target: target, progress: 0 }; },
+    work: function(amount) { if (!this.project) return; this.project.progress += amount; if (this.project.progress >= this.project.def.time) this.complete(); },
+    complete: function() {
+        var G = window.Game, p = this.project;
+        if (!p) return;
+        if (p.kind === 'house') { var b = new Building(p.x, p.y, { id: p.def.id, n: p.def.n, e: p.def.e, cap: p.def.cap }); G.buildings.push(b); G.assignHomeless(); G.log('🏠 Construido ' + p.def.n, 'event-evolve'); }
+        else if (p.kind === 'upgrade') { if (p.target) { p.target.def = { id: p.def.id, n: p.def.n, e: p.def.e, cap: p.def.cap }; G.log('⬆️ Mejorada a ' + p.def.n, 'event-evolve'); } }
+        else if (p.kind === 'special') {
+            var b2 = new Building(p.x, p.y, { id: p.def.id, n: p.def.n, e: p.def.e, cap: 0 });
+            G.buildings.push(b2);
+            G.log('🏗️ Construido ' + p.def.n, 'event-evolve');
+            if (p.def.id === 'campfire') window.UI.banner('🔥 La fogata arde', 'gold');
+            if (p.def.id === 'well') window.UI.banner('⛲ Pozo construido', 'gold');
+            if (p.def.id === 'gate') window.UI.banner('🚪 ¡Aldea amurallada!', 'gold');
+        }
+        this.project = null; this.thinkTimer = 120;
+    },
+    craftTools: function() {
+        var G = window.Game, S = G.stock, T = G.techs;
+        var count = function(pred) {
+            var n = 0;
+            for (var i = 0; i < G.villagers.length; i++) if (G.villagers[i].weapon && pred(G.villagers[i].weapon)) n++;
+            for (var j = 0; j < G.resources.length; j++) { var r = G.resources[j]; if (r.type === 'tool' && r.toolData && pred(r.toolData)) n++; }
+            return n;
+        };
+        var c = G.villageCenter();
+        var spawnTool = function(id) {
+            var def = null;
+            for (var i = 0; i < DB_WEAPONS.length; i++) if (DB_WEAPONS[i].id === id) def = DB_WEAPONS[i];
+            if (!def) return;
+            G.resources.push(new Resource(c.x + rand(-40, 40), c.y + rand(-40, 40), 'tool', def));
+            G.log('🛠️ Fabricado ' + def.n, 'event-evolve');
+        };
+        var adults = G.villagers.filter(function(v) { return !v.isChild; }).length;
+        if (T['stone_tools'] && count(function(w) { return w.t === 'axe'; }) < Math.min(4, Math.ceil(adults / 4)) && S.wood >= 6) { S.wood -= 5; spawnTool(T['iron'] ? 'w013' : (T['bronze'] ? 'w005' : 'w002')); return; }
+        if (T['fishing'] && count(function(w) { return w.t === 'fish' || w.t === 'net'; }) < 2 && S.wood >= 5) { S.wood -= 4; spawnTool('w010'); return; }
+        if (count(function(w) { return w.d > 0; }) < 3 && S.wood >= 6) { S.wood -= 5; if (T['iron'] && S.ore >= 3) { S.ore -= 3; spawnTool('w012'); } else if (T['bronze'] && S.ore >= 3) { S.ore -= 3; spawnTool('w006'); } else spawnTool('w003'); return; }
+        if (T['sailing'] && count(function(w) { return w.t === 'boat'; }) < 1 && S.wood >= 15) { S.wood -= 15; spawnTool('w011'); return; }
+    },
+    draw: function() {
+        if (!this.project) return;
+        var p = this.project, sx = SX(p.x), sy = SY(p.y);
+        ctx.globalAlpha = 0.6; ctx.font = SZ(26) + 'px serif'; ctx.textAlign = 'center'; ctx.fillText(p.def.e, sx, sy); ctx.globalAlpha = 1;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(sx - SZ(18), sy + SZ(8), SZ(36), SZ(5));
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(sx - SZ(18), sy + SZ(8), SZ(36) * clamp(p.progress / p.def.time, 0, 1), SZ(5));
+    }
+};
+window.Brain = Brain;
+
+// ---------------- MOTOR ----------------
+window.Game = {
+    godName: 'Dios',
+    villagers: [], animals: [], resources: [], buildings: [], projectiles: [], caravans: [],
+    rivals: [], warParties: [],
+    time: 0, timeOfDay: 0.3, day: 1, weather: 'sunny', era: 0,
+    techs: { huts: 1 },
+    stock: { food: 60, wood: 30, stone: 0, ore: 0, knowledge: 30, gold: 0, faith: 0 },
+    chiefOrder: null, chiefThinkTimer: 0,
+    lastCaravanDay: 0, caravanInterval: 4,
+    activeGods: {},
+    plagueTimer: 0, birthBoost: 0, shake: 0,
+    isPaused: false, speed: 1, logs: [], autoSave: 0,
+    villageStart: { x: 0, y: 0 },
+    names: ['Aria', 'Borin', 'Cael', 'Dara', 'Elio', 'Fael', 'Gael', 'Hira', 'Ilo', 'Jora', 'Kael', 'Lyra', 'Miro', 'Nia', 'Orin', 'Pia', 'Rion', 'Sia', 'Tiro', 'Ulia', 'Vane', 'Wren', 'Xio', 'Yara', 'Zane'],
+    rivalNames: ['Los Salvajes', 'Los Nómadas', 'Los Bárbaros', 'Los Errantes', 'Los Sombríos', 'Los Feroces'],
+
+    startGame: function() {
+        this.godName = document.getElementById('godNameInput').value.trim() || 'Zeus';
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('topBar').style.display = 'flex';
+        document.getElementById('bottomControls').style.display = 'flex';
+        document.getElementById('minimapWrap').style.display = 'block';
+        document.getElementById('zoomCtl').style.display = 'flex';
+        window.UI.togglePanel('panelPowers', true);
+        window.UI.togglePanel('panelChronicles', true);
+        if (localStorage.getItem('isla_imperio_v5')) this.loadLocal(true);
+        else {
+            this.initWorld();
+            this.log('🌅 ' + this.godName + ' observa la isla. 5H+5M despiertan.', 'event-evolve');
+            this.loop();
+        }
+    },
+
+    initWorld: function() {
+        WorldMap.generate();
+        this.villagers = []; this.animals = []; this.resources = []; this.buildings = [];
+        this.projectiles = []; this.caravans = []; this.rivals = []; this.warParties = [];
+        var cx = CONFIG.WORLD_W / 2, cy = CONFIG.WORLD_H / 2;
+        this.villageStart = { x: cx, y: cy };
+
+        for (var i = 0; i < START_ROSTER.length; i++) {
+            var r = START_ROSTER[i];
+            var pers = null;
+            for (var p = 0; p < PERSONALITIES.length; p++) if (PERSONALITIES[p].id === r.p) pers = PERSONALITIES[p];
+            var traits = [pick(TRAITS).id, pick(TRAITS).id];
+            var v = new Villager(cx + rand(-90, 90), cy + rand(-90, 90), r.age, { name: r.n, gender: r.g, pers: pers, traits: traits, like: r.like });
+            this.villagers.push(v);
+        }
+        this.assignChief();
+
+        var hut = new Building(cx, cy, { id: 'hut', n: 'Choza de Guano', e: '🛖', cap: 2 });
+        hut.occIds = [this.villagers[0].id, this.villagers[1].id];
+        this.villagers[0].houseId = hut.id; this.villagers[1].houseId = hut.id;
+        this.buildings.push(hut);
+
+        for (var i2 = 0; i2 < 420; i2++) {
+            var p = WorldMap.randomLand();
+            var t = WorldMap.tileAt(p.x, p.y);
+            if (t === 3 && Math.random() < 0.8) this.resources.push(new Resource(p.x, p.y, 'wood'));
+            else if (t === 2 && Math.random() < 0.5) this.resources.push(new Resource(p.x, p.y, Math.random() < 0.5 ? 'wood' : 'berry'));
+        }
+        for (var i3 = 0; i3 < 160; i3++) {
+            var p2 = WorldMap.randomLand();
+            var t2 = WorldMap.tileAt(p2.x, p2.y);
+            if (t2 === 4) this.resources.push(new Resource(p2.x, p2.y, 'stone'));
+            else if (t2 === 5) this.resources.push(new Resource(p2.x, p2.y, 'ore'));
+        }
+        for (var i4 = 0; i4 < 30; i4++) this.spawnAnimal();
+
+        // Aldeas rivales (3 en puntos lejanos del mapa)
+        for (var i5 = 0; i5 < 3; i5++) {
+            var ang = (i5 / 3) * Math.PI * 2 + rand(-0.3, 0.3);
+            var rad = 1500 + rand(0, 400);
+            var rx = cx + Math.cos(ang) * rad, ry = cy + Math.sin(ang) * rad;
+            rx = clamp(rx, 200, CONFIG.WORLD_W - 200); ry = clamp(ry, 200, CONFIG.WORLD_H - 200);
+            if (!WorldMap.isWater(rx, ry)) {
+                var color = ['#b45309', '#7f1d1d', '#1e3a8a', '#14532d', '#581c87'][i5];
+                this.rivals.push(new RivalVillage(rx, ry, pick(this.rivalNames), color));
+            }
+        }
+
+        WorldMap.reveal(cx, cy, 9);
+        Cam.centerOn(cx, cy);
+    },
+
+    loop: function() {
+        if (!this.isPaused) this.update();
+        this.render();
+        var self = this;
+        requestAnimationFrame(function() { self.loop(); });
+    },
+
+    activeGod: function(id) { return !!this.activeGods[id]; },
+
+    villageCenter: function() {
+        var camp = this.nearestBuilding('campfire', this.villageStart.x, this.villageStart.y, 9999999);
+        if (camp) return { x: camp.x, y: camp.y };
+        if (this.buildings.length > 0) return { x: this.buildings[0].x, y: this.buildings[0].y };
+        return this.villageStart;
+    },
+    nearestBuilding: function(id, x, y, maxD) {
+        var best = null, bd = maxD;
+        for (var i = 0; i < this.buildings.length; i++) { var b = this.buildings[i]; if (b.def.id !== id) continue; var d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+        return best;
+    },
+    hasBuilding: function(id) { return !!this.nearestBuilding(id, 0, 0, 99999999); },
+    houseOf: function(v) { for (var i = 0; i < this.buildings.length; i++) { var b = this.buildings[i]; if (b.def.cap > 0 && b.occIds.indexOf(v.id) >= 0) return b; } return null; },
+    nearestVillager: function(x, y, maxD) { var best = null, bd = maxD; for (var i = 0; i < this.villagers.length; i++) { var v = this.villagers[i]; if (!v.alive) continue; var d = Math.hypot(v.x - x, v.y - y); if (d < bd) { bd = d; best = v; } } return best; },
+    nearestAnimal: function(x, y, maxD) { var best = null, bd = maxD; for (var i = 0; i < this.animals.length; i++) { var a = this.animals[i]; if (!a.alive || a.data.h) continue; var d = Math.hypot(a.x - x, a.y - y); if (d < bd) { bd = d; best = a; } } return best; },
+    nearestHostile: function(x, y, maxD) { var best = null, bd = maxD; for (var i = 0; i < this.animals.length; i++) { var a = this.animals[i]; if (!a.alive || !a.data.h) continue; var d = Math.hypot(a.x - x, a.y - y); if (d < bd) { bd = d; best = a; } } return best; },
+    assignHomeless: function() {
+        for (var i = 0; i < this.villagers.length; i++) {
+            var v = this.villagers[i]; if (this.houseOf(v)) continue;
+            for (var j = 0; j < this.buildings.length; j++) { var b = this.buildings[j]; if (b.def.cap > 0 && b.occIds.length < b.def.cap) { b.occIds.push(v.id); v.houseId = b.id; break; } }
+        }
+    },
+    assignChief: function() {
+        var adults = this.villagers.filter(function(v) { return !v.isChild && v.alive; });
+        if (adults.length === 0) return;
+        for (var i = 0; i < this.villagers.length; i++) this.villagers[i].isChief = false;
+        var oldest = adults.reduce(function(p, c) { return p.age > c.age ? p : c; });
+        oldest.isChief = true;
+        this.log('👑 ' + oldest.name + ' es el jefe.', 'event-evolve');
+    },
+    getChief: function() { for (var i = 0; i < this.villagers.length; i++) if (this.villagers[i].isChief && this.villagers[i].alive) return this.villagers[i]; return null; },
+    obedience: function() { var chief = this.getChief(); if (!chief) return 0.4; return clamp(0.45 + chief.skills.wisdom * 0.06, 0.45, 0.85); },
+    orderLabel: function(t) {
+        var m = { food: '¡Recolectad comida!', wood: '¡Madera!', stone: '¡Piedra!', build: '¡Construid!', defense: '¡Defended!', faith: '¡Rezad!', trade: '¡Comerciad!', research: '¡Investigad!' };
+        return m[t] || t;
+    },
+    chiefThink: function() {
+        var chief = this.getChief(); if (!chief) return;
+        var S = this.stock, pop = this.villagers.length, task = null;
+        if (S.food < pop * 3) task = 'food';
+        else if (S.wood < 40) task = 'wood';
+        else if (S.stone < 30 && (this.techs['masonry'] || this.techs['stone_houses'])) task = 'stone';
+        else if (this.threatNear() || this.warParties.length > 0) task = 'defense';
+        else if (Brain.project) task = 'build';
+        else if (this.techs['mysticism'] && this.stock.faith < 50) task = 'faith';
+        else if (this.techs['currency'] && this.stock.gold < 30) task = 'trade';
+        else task = 'research';
+        if (this.chiefOrder && this.chiefOrder.task === task) return;
+        this.chiefOrder = { task: task };
+        this.log('👑 El jefe ' + chief.name + ' ordena: ' + this.orderLabel(task), 'event-evolve');
+        var ob = document.getElementById('orderBanner');
+        ob.innerText = '👑 ' + chief.name + ': ' + this.orderLabel(task);
+        ob.classList.add('show');
+        clearTimeout(this._obTimer);
+        this._obTimer = setTimeout(function() { ob.classList.remove('show'); }, 5000);
+    },
+    threatNear: function() {
+        var c = this.villageCenter();
+        for (var i = 0; i < this.animals.length; i++) { var a = this.animals[i]; if (a.alive && a.data.h && Math.hypot(a.x - c.x, a.y - c.y) < 500) return true; }
+        return false;
+    },
+    genName: function() { return pick(this.names) + randInt(1, 99); },
+    believerCount: function() { var n = 0; for (var i = 0; i < this.villagers.length; i++) if (this.villagers[i].believer) n++; return n; },
+    wallSlots: function() {
+        var c = this.villageCenter(), slots = [];
+        for (var i = 0; i < WALL_COUNT; i++) { var ang = (i / WALL_COUNT) * Math.PI * 2; slots.push({ x: c.x + Math.cos(ang) * WALL_RADIUS, y: c.y + Math.sin(ang) * WALL_RADIUS, gate: i === 0 }); }
+        return slots;
+    },
+    isSlotBuilt: function(slot) {
+        for (var i = 0; i < this.buildings.length; i++) { var b = this.buildings[i]; if ((b.def.id === 'wall' || b.def.id === 'gate') && Math.hypot(b.x - slot.x, b.y - slot.y) < 40) return true; }
+        return false;
+    },
+    wallsBuilt: function() { var n = 0; var slots = this.wallSlots(); for (var i = 0; i < slots.length; i++) if (this.isSlotBuilt(slots[i])) n++; return n; },
+    defenseRating: function() {
+        var walls = this.wallsBuilt();
+        var towers = 0, warriors = 0;
+        for (var i = 0; i < this.buildings.length; i++) if (this.buildings[i].def.id === 'tower') towers++;
+        for (var j = 0; j < this.villagers.length; j++) if (this.villagers[j].weapon && this.villagers[j].weapon.d > 0) warriors++;
+        var d = walls * 2 + towers * 5 + warriors * 3;
+        if (this.techs['gunpowder']) d += 10;
+        if (this.activeGod('ares')) d += 15;
+        return d;
+    },
+    gatherMult: function() { var m = 1; if (this.techs['stone_tools']) m *= 1.5; if (this.techs['bronze']) m *= 1.25; if (this.techs['iron']) m *= 1.35; if (this.techs['steam']) m *= 1.5; return m; },
+    knowledgeMult: function() {
+        var m = 1;
+        if (this.techs['writing']) m *= 1.5;
+        if (this.techs['philosophy']) m *= 1.3;
+        if (this.techs['electricity']) m *= 1.5;
+        if (this.activeGod('athena')) m *= 2;
+        return m;
+    },
+    spawnAnimal: function(forcedData) {
+        var pool = DB_ANIMALS.filter(function(a) { return a.era <= this.era; }.bind(this));
+        var def = forcedData || pick(pool);
+        var pos;
+        if (def.w) { pos = { x: rand(60, CONFIG.WORLD_W - 60), y: rand(60, CONFIG.WORLD_H - 60) }; for (var i = 0; i < 40; i++) { var p = { x: rand(60, CONFIG.WORLD_W - 60), y: rand(60, CONFIG.WORLD_H - 60) }; if (WorldMap.isWater(p.x, p.y)) { pos = p; break; } } }
+        else { pos = WorldMap.randomLand(); var tries = 0; while (Math.hypot(pos.x - this.villageStart.x, pos.y - this.villageStart.y) < 300 && tries++ < 20) pos = WorldMap.randomLand(); }
+        this.animals.push(new Animal(pos.x, pos.y, def));
+    },
+    log: function(msg, type) { this.logs.unshift({ msg: msg, type: type || '', time: 'Día ' + this.day }); if (this.logs.length > 60) this.logs.pop(); window.UI.renderLogs(); },
+    availableTechs: function() { var out = []; for (var i = 0; i < TECHS.length; i++) { var t = TECHS[i]; if (this.techs[t.id]) continue; var ok = true; for (var j = 0; j < t.req.length; j++) if (!this.techs[t.req[j]]) { ok = false; break; } if (ok) out.push(t); } return out; },
+    tryResearch: function() {
+        var avail = this.availableTechs(); if (avail.length === 0) return;
+        avail.sort(function(a, b) { return a.cost - b.cost; });
+        var candidates = avail.slice(0, 3);
+        var t = candidates[0];
+        if (Math.random() < 0.33 && candidates.length > 1) t = pick(candidates);
+        if (this.stock.knowledge >= t.cost && Math.random() < 0.008) {
+            this.stock.knowledge -= t.cost; this.techs[t.id] = this.day;
+            var scholar = null, bw = -1;
+            for (var i = 0; i < this.villagers.length; i++) { var v = this.villagers[i]; if (v.alive && !v.isChild && v.skills.wisdom > bw) { bw = v.skills.wisdom; scholar = v; } }
+            if (scholar) { scholar.known.push(t.id); scholar.skills.wisdom += 1; window.UI.banner(t.e + ' ¡' + scholar.name + ' descubrió ' + t.n + '!', 'gold'); this.log('🌟 ¡' + scholar.name + ' descubrió ' + t.n, 'event-evolve'); }
+            else { window.UI.banner(t.e + ' ¡Descubierto ' + t.n + '!', 'gold'); this.log('🌟 Descubierto ' + t.n, 'event-evolve'); }
+            this.updateEra(); window.UI.renderTechs();
+        }
+    },
+    updateEra: function() {
+        var maxEra = 0;
+        for (var i = 0; i < TECHS.length; i++) if (this.techs[TECHS[i].id] && TECHS[i].era > maxEra) maxEra = TECHS[i].era;
+        if (maxEra > this.era) { this.era = maxEra; window.UI.banner('🏛️ Nueva Era: ' + CONFIG.ERAS[this.era], 'magic'); this.log('🏛️ Entra en la era ' + CONFIG.ERAS[this.era], 'event-evolve'); }
+        this.era = maxEra;
+    },
+    caravanTrade: function() {
+        var S = this.stock, T = this.techs, msgs = [];
+        var rate = T['banking'] ? 1.6 : 1;
+        var surplus = S.food - this.villagers.length * 3;
+        if (surplus > 20) { var sell = Math.min(surplus * 0.5, 40); S.food -= sell; var g = Math.floor(sell * 0.5 * rate); S.gold += g; msgs.push('vendió comida'); }
+        if (S.wood < 30 && S.gold >= 15) { S.gold -= 15; S.wood += 30; msgs.push('compró madera'); }
+        if (S.food < this.villagers.length && S.gold >= 20) { S.gold -= 20; S.food += 30; msgs.push('compró comida'); }
+        if (S.stone > 60) { S.stone -= 20; var g2 = Math.floor(20 * 0.4 * rate); S.gold += g2; msgs.push('vendió piedra'); }
+        if (msgs.length === 0) msgs.push('intercambió noticias');
+        return 'La caravana ' + msgs.join(', ');
+    },
+    spawnCaravan: function() { var edge = WorldMap.edgeLand(); this.caravans.push(new Caravan(edge.x, edge.y)); this.lastCaravanDay = this.day; this.caravanInterval = randInt(3, 6); },
+
+    // PANTÉON
+    activateGod: function(id) {
+        var god = null;
+        for (var i = 0; i < PANTHEON.length; i++) if (PANTHEON[i].id === id) god = PANTHEON[i];
+        if (!god) return;
+        if (this.activeGods[id]) { window.UI.banner(god.e + ' ' + god.n + ' ya está activo', 'magic'); return; }
+        if (this.stock.faith < god.cost) { window.UI.banner('🕊️ Necesitas ' + god.cost + ' Fe', 'danger'); return; }
+        this.stock.faith -= god.cost;
+        this.activeGods[id] = true;
+        window.UI.banner(god.e + ' ¡' + god.n + ' protege la aldea!', 'faith');
+        this.log('🏛️ ' + god.n + ' (' + god.domain + ') bendice la aldea', 'event-faith');
+        window.UI.renderPantheon();
+    },
+
+    // GUERRAS
+    tryDeclareWar: function() {
+        var candidates = this.rivals.filter(function(r) { return r.alive && r.warCooldown <= 0 && Math.hypot(r.x - this.villageCenter().x, r.y - this.villageCenter().y) < 2000; }.bind(this));
+        if (candidates.length === 0) return;
+        var rival = pick(candidates);
+        // Solo si la rival es hostil o tiene fuerza comparable
+        var myStr = this.defenseRating();
+        if (rival.hostile || rival.strength > myStr * 0.5) {
+            rival.warCooldown = randInt(10, 20);
+            var troops = Math.min(8, Math.floor(rival.pop / 2));
+            var party = new WarParty(rival.x, rival.y, this.villageCenter().x, this.villageCenter().y, rival, troops);
+            this.warParties.push(party);
+            this.log('⚔️ ' + rival.name + ' declara la guerra', 'event-war');
+        }
+    },
+
+    // Poderes divinos
+    miracleHeal: function() { if (this.stock.faith < 60) { window.UI.banner('🕊️ Necesitas 60 Fe', 'danger'); return; } this.stock.faith -= 60; for (var i = 0; i < this.villagers.length; i++) { this.villagers[i].hp = 100; this.villagers[i].mood = 100; } window.UI.banner('✨ ¡Milagro de sanación!', 'faith'); this.log('✨ Milagro de sanación', 'event-faith'); },
+    miracleCrops: function() { if (this.stock.faith < 40) { window.UI.banner('🕊️ Necesitas 40 Fe', 'danger'); return; } this.stock.faith -= 40; var done = false; for (var i = 0; i < this.buildings.length; i++) if (this.buildings[i].def.id === 'farm') { this.buildings[i].growth = 100; done = true; } window.UI.banner(done ? '🌾 ¡Cosechas bendecidas!' : '🕊️ No hay granjas', 'faith'); },
+    miracleConvert: function() { if (this.stock.faith < 100) { window.UI.banner('🕊️ Necesitas 100 Fe', 'danger'); return; } this.stock.faith -= 100; for (var i = 0; i < this.villagers.length; i++) this.villagers[i].believer = true; window.UI.banner('🕊️ ¡Conversión masiva!', 'faith'); },
+    lightning: function() {
+        this.shake = 20;
+        var c = this.villageCenter(); var x = c.x + rand(-150, 150), y = c.y + rand(-150, 150);
+        for (var i = 0; i < this.animals.length; i++) { var a = this.animals[i]; if (a.alive && Math.hypot(a.x - x, a.y - y) < 60) { a.hp -= 50; if (a.hp <= 0) a.alive = false; } }
+        for (var j = 0; j < this.villagers.length; j++) { var v = this.villagers[j]; if (v.alive && Math.hypot(v.x - x, v.y - y) < 60) v.hp -= 30; }
+        window.UI.banner('⚡ ¡Rayo divino!', 'magic'); this.log('⚡ Rayo', 'event-danger');
+    },
+    earthquake: function() {
+        this.shake = 30;
+        for (var i = 0; i < this.buildings.length; i++) if (this.buildings[i].def.id === 'farm') this.buildings[i].growth = Math.max(0, this.buildings[i].growth - 40);
+        for (var j = 0; j < this.villagers.length; j++) this.villagers[j].hp -= 10;
+        window.UI.banner('🌋 ¡Terremoto!', 'danger'); this.log('🌋 Terremoto', 'event-danger');
+    },
+    plague: function() { this.plagueTimer = 600; window.UI.banner('🦠 ¡Plaga!', 'danger'); this.log('🦠 Plaga', 'event-danger'); },
+    love: function() {
+        var single = this.villagers.filter(function(v) { return !v.isChild && !v.spouseId && v.alive; });
+        var males = single.filter(function(v) { return v.gender === 'M'; });
+        var females = single.filter(function(v) { return v.gender === 'F'; });
+        var pairs = Math.min(males.length, females.length);
+        for (var i = 0; i < pairs; i++) { males[i].spouseId = females[i].id; females[i].spouseId = males[i].id; this.log('💖 ' + males[i].name + ' y ' + females[i].name + ' enamorados', 'event-birth'); }
+        this.birthBoost = 400;
+        window.UI.banner('💖 ¡Amor florece!', 'magic');
+    },
+    meteorShower: function() {
+        this.shake = 25;
+        for (var i = 0; i < 4; i++) { var p = WorldMap.randomLand(); this.resources.push(new Resource(p.x, p.y, 'ore')); }
+        this.stock.ore += 20;
+        window.UI.banner('☄️ ¡Lluvia de meteoros!', 'magic'); this.log('☄️ +20 mineral', 'event-evolve');
+    },
+    declareWarOn: function(rivalId) {
+        var rival = null;
+        for (var i = 0; i < this.rivals.length; i++) if (this.rivals[i].id === rivalId) rival = this.rivals[i];
+        if (!rival || !rival.alive) return;
+        rival.hostile = true;
+        // Enviamos tropas propias (simulado: guerreros del jugador marchan y atacan)
+        var warriors = this.villagers.filter(function(v) { return !v.isChild && v.weapon && v.weapon.d > 0; }).length;
+        var troops = Math.max(3, Math.min(6, warriors));
+        var party = new WarParty(this.villageCenter().x, this.villageCenter().y, rival.x, rival.y, { name: this.godName + ' (tú)', color: '#10b981' }, troops);
+        party.isPlayerAttack = true;
+        party.targetRival = rival;
+        this.warParties.push(party);
+        this.log('⚔️ ¡Declaras guerra a ' + rival.name + '!', 'event-war');
+        window.UI.banner('⚔️ ¡Guerra declarada a ' + rival.name + '!', 'war');
+    },
+
+    randomEvent: function() {
+        if (Math.random() > 0.35) return;
+        var roll = Math.random();
+        if (roll < 0.2) { this.stock.food += 30; window.UI.banner('🍇 ¡Cosecha abundante!', ''); this.log('🍇 +30 comida', 'event-evolve'); }
+        else if (roll < 0.35) { this.stock.food = Math.max(0, this.stock.food * 0.7); window.UI.banner('🥀 Sequía', 'danger'); this.log('🥀 Sequía', 'event-danger'); }
+        else if (roll < 0.5) { this.stock.knowledge += 60; window.UI.banner('💫 +60 saber', 'magic'); }
+        else if (roll < 0.62 && this.villagers.length < 50) { var c = this.villageCenter(); var nv = new Villager(c.x + rand(-100, 100), c.y + rand(-100, 100), randInt(18, 35)); this.villagers.push(nv); this.assignHomeless(); window.UI.banner('🧍 Llega ' + nv.name, ''); this.log('🧍 ' + nv.name + ' se une', 'event-birth'); }
+        else if (roll < 0.74) { var c2 = this.villageCenter(); var wolves = 2 + (this.era > 1 ? 1 : 0); var wolfDef = null; for (var i = 0; i < DB_ANIMALS.length; i++) if (DB_ANIMALS[i].id === 'a005') wolfDef = DB_ANIMALS[i]; for (var w = 0; w < wolves; w++) { var ang = rand(0, Math.PI * 2); this.animals.push(new Animal(c2.x + Math.cos(ang) * 450, c2.y + Math.sin(ang) * 450, wolfDef)); } window.UI.banner('🐺 ¡Lobos!', 'danger'); }
+        else if (roll < 0.86) { this.weather = 'rain'; window.UI.banner('🌧️ Lluvias', ''); }
+        else { var p = WorldMap.randomLand(); this.resources.push(new Resource(p.x, p.y, 'ore')); this.stock.ore += 10; window.UI.banner('☄️ +10 mineral', 'magic'); }
+    },
+
+    update: function() {
+        this.time += CONFIG.TICK * this.speed;
+        this.timeOfDay = (this.time % CONFIG.DAY) / CONFIG.DAY;
+        if (this.time % CONFIG.DAY < CONFIG.TICK) {
+            this.day++; this.randomEvent();
+            if (this.weather === 'rain' && Math.random() < 0.5) this.weather = 'sunny';
+            // Zeus lanza rayos aleatorios si está activo
+            if (this.activeGod('zeus') && Math.random() < 0.2 && this.villagers.length > 0) {
+                var v = pick(this.villagers.filter(function(x) { return x.alive; }));
+                if (v) {
+                    this.shake = 15;
+                    // Rayo solo asusta, no mata a menos que haya animales
+                    var nearby = this.animals.find(function(a) { return a.alive && Math.hypot(a.x - v.x, a.y - v.y) < 100; });
+                    if (nearby && nearby.data.h) { nearby.hp -= 40; if (nearby.hp <= 0) nearby.alive = false; this.log('⚡ Zeus fulmina un ' + nearby.data.n, 'event-faith'); }
+                }
+            }
+        }
+        this.autoSave += CONFIG.TICK * this.speed;
+        if (this.autoSave > 60000) { this.saveLocal(true); this.autoSave = 0; }
+        Cam.update();
+        if (this.plagueTimer > 0) this.plagueTimer--;
+        if (this.birthBoost > 0) this.birthBoost--;
+
+        var i;
+        for (i = 0; i < this.villagers.length; i++) this.villagers[i].update();
+        for (i = 0; i < this.animals.length; i++) this.animals[i].update();
+        for (i = 0; i < this.resources.length; i++) this.resources[i].update();
+        for (i = 0; i < this.projectiles.length; i++) this.projectiles[i].update();
+        for (i = 0; i < this.caravans.length; i++) this.caravans[i].update();
+        for (i = 0; i < this.rivals.length; i++) this.rivals[i].update();
+        for (i = 0; i < this.warParties.length; i++) {
+            var wp = this.warParties[i];
+            wp.update();
+            // Guerra ofensiva del jugador: resolución personalizada
+            if (wp.isPlayerAttack && wp.phase === 'fighting' && wp.timer <= 0) {
+                var rival = wp.targetRival;
+                var myStr = wp.count * 4;
+                if (myStr > rival.strength) {
+                    this.log('⚔️ ¡Victoria sobre ' + rival.name + '!', 'event-war');
+                    window.UI.banner('⚔️ ¡' + rival.name + ' conquistada!', 'gold');
+                    this.stock.food += 40; this.stock.wood += 30; this.stock.gold += 30; this.stock.knowledge += 50;
+                    var captives = Math.min(4, Math.floor(rival.pop / 2));
+                    for (var c = 0; c < captives; c++) {
+                        var nv = new Villager(rival.x + rand(-30, 30), rival.y + rand(-30, 30), randInt(18, 35));
+                        this.villagers.push(nv);
+                        this.log('🧍 ' + nv.name + ' de ' + rival.name + ' se une', 'event-birth');
+                    }
+                    rival.alive = false;
+                } else {
+                    this.log('💀 Derrota contra ' + rival.name, 'event-war');
+                    window.UI.banner('💀 ¡Derrota ante ' + rival.name + '!', 'danger');
+                    var losses = Math.min(2, Math.floor(wp.count / 2));
+                    var warriors = this.villagers.filter(function(v) { return v.alive && !v.isChild && v.weapon && v.weapon.d > 0; });
+                    for (var l = 0; l < losses && warriors.length > 0; l++) {
+                        var victim = pick(warriors); victim.alive = false;
+                        this.log('💀 ' + victim.name + ' cayó en batalla', 'event-death');
+                    }
+                }
+                wp.alive = false;
+            }
+        }
+
+        this.villagers = this.villagers.filter(function(v) { return v.alive; });
+        this.animals = this.animals.filter(function(a) { return a.alive; });
+        this.resources = this.resources.filter(function(r) { return r.alive; });
+        this.projectiles = this.projectiles.filter(function(p) { return p.alive; });
+        this.caravans = this.caravans.filter(function(c) { return c.alive; });
+        this.warParties = this.warParties.filter(function(wp) { return wp.alive; });
+
+        if (this.villagers.length === 0) { this.log('☠️ La tribu pereció.', 'event-death'); window.UI.banner('☠️ La tribu ha perecido...', 'danger'); this.isPaused = true; }
+        if (this.animals.length < 40 && Math.random() < 0.02) this.spawnAnimal();
+        if (this.techs['currency'] && this.hasBuilding('market') && this.caravans.length === 0 && this.day - this.lastCaravanDay >= this.caravanInterval) this.spawnCaravan();
+
+        // Guerra cada ciertos días
+        if (this.day > 5 && Math.random() < 0.003) this.tryDeclareWar();
+
+        this.chiefThinkTimer--;
+        if (this.chiefThinkTimer <= 0) { this.chiefThink(); this.chiefThinkTimer = 350; }
+        Brain.thinkTimer--;
+        if (Brain.thinkTimer <= 0) { Brain.think(); Brain.thinkTimer = 200; }
+        if (Brain.project) Brain.work(0.03 * this.speed);
+
+        var elders = 0, adults = 0;
+        for (i = 0; i < this.villagers.length; i++) { if (this.villagers[i].isElder) elders++; else if (!this.villagers[i].isChild) adults++; }
+        this.stock.knowledge += (adults * 0.006 + elders * 0.02) * this.knowledgeMult();
+        if (this.hasBuilding('campfire')) this.stock.knowledge += 0.01 * this.knowledgeMult();
+        if (this.hasBuilding('library')) this.stock.knowledge += 0.04 * this.knowledgeMult();
+        if (this.hasBuilding('temple')) this.stock.faith += 0.02 * (this.techs['theology'] ? 1.5 : 1) * this.speed;
+
+        // Murallas defienden
+        var slots = this.wallSlots(); var built = this.wallsBuilt();
+        if (built >= slots.length - 1) {
+            var dr = this.defenseRating(); var c = this.villageCenter();
+            for (i = 0; i < this.animals.length; i++) {
+                var a = this.animals[i];
+                if (a.alive && a.data.h && Math.hypot(a.x - c.x, a.y - c.y) < 260) {
+                    a.hp -= dr * 0.015;
+                    if (a.hp <= 0) { a.alive = false; this.log('🛡️ Muralla repelió ' + a.data.n, 'event-danger'); }
+                }
+            }
+        }
+
+        this.tryResearch();
+
+        // NACIMIENTOS
+        var capTotal = 0;
+        for (i = 0; i < this.buildings.length; i++) capTotal += this.buildings[i].def.cap || 0;
+        var freeSpace = capTotal - this.villagers.length;
+        var spaceFactor = freeSpace > 0 ? 1 : (freeSpace > -3 ? 0.3 : 0.05);
+        var faithBonus = this.believerCount() > this.villagers.length * 0.5 ? 1.3 : 1;
+        var boostMult = this.birthBoost > 0 ? 3 : 1;
+        var aphroBoost = this.activeGod('aphrodite') ? 2 : 1;
+        if (this.stock.food > this.villagers.length * 2 && this.villagers.length < 60) {
+            for (i = 0; i < this.villagers.length; i++) {
+                var v = this.villagers[i];
+                if (v.isChild || v.isElder || !v.spouseId) continue;
+                var sp = null;
+                for (var j = 0; j < this.villagers.length; j++) if (this.villagers[j].id === v.spouseId) sp = this.villagers[j];
+                if (!sp || sp.isElder) continue;
+                var fertileBonus = (v.hasTrait('fertile') ? 1.5 : 1) * (sp.hasTrait('fertile') ? 1.5 : 1);
+                if (Math.random() < CONFIG.BIRTH * faithBonus * spaceFactor * fertileBonus * boostMult * aphroBoost) {
+                    var baby = new Villager(v.x + rand(-25, 25), v.y + rand(-25, 25), 0);
+                    var heritage = v.known.concat(sp.known);
+                    baby.known = [];
+                    for (var k2 = 0; k2 < heritage.length; k2++) if (baby.known.indexOf(heritage[k2]) < 0 && Math.random() < 0.7) baby.known.push(heritage[k2]);
+                    if (v.believer || sp.believer) baby.believer = Math.random() < 0.7;
+                    baby.pers = Math.random() < 0.5 ? v.pers : sp.pers;
+                    this.villagers.push(baby); this.assignHomeless();
+                    this.log('👶 Nació ' + baby.name, 'event-birth');
+                    window.UI.banner('👶 ¡Nació ' + baby.name + '!', 'gold');
+                    break;
+                }
+            }
+        }
+        window.UI.update();
+    },
+
+    render: function() {
+        var nf = 0;
+        if (this.timeOfDay > 0.75) nf = (this.timeOfDay - 0.75) * 4;
+        else if (this.timeOfDay < 0.25) nf = (0.25 - this.timeOfDay) * 4;
+        var z = Cam.zoom;
+        ctx.fillStyle = '#0c4a6e';
+        ctx.fillRect(0, 0, CONFIG.W, CONFIG.H);
+        ctx.save();
+        if (this.shake > 0) { ctx.translate(rand(-this.shake, this.shake) * 0.4, rand(-this.shake, this.shake) * 0.4); this.shake--; }
+        var cols = ['#155e8a', '#e9d8a6', '#2f9e44', '#1b4332', '#57534e', '#6b7280'];
+        var viewW = CONFIG.W / z, viewH = CONFIG.H / z;
+        var c0 = Math.max(0, Math.floor(Cam.x / CONFIG.TILE));
+        var r0 = Math.max(0, Math.floor(Cam.y / CONFIG.TILE));
+        var c1 = Math.min(CONFIG.COLS - 1, Math.ceil((Cam.x + viewW) / CONFIG.TILE));
+        var r1 = Math.min(CONFIG.ROWS - 1, Math.ceil((Cam.y + viewH) / CONFIG.TILE));
+        for (var r = r0; r <= r1; r++) {
+            for (var c = c0; c <= c1; c++) {
+                var tile = WorldMap.grid[r * CONFIG.COLS + c];
+                var sx = (c * CONFIG.TILE - Cam.x) * z, sy = (r * CONFIG.TILE - Cam.y) * z;
+                var tsz = CONFIG.TILE * z + 1;
+                ctx.fillStyle = cols[tile];
+                ctx.fillRect(sx, sy, tsz, tsz);
+                if (WorldMap.explored[r * CONFIG.COLS + c] === 0) { ctx.fillStyle = '#050810'; ctx.fillRect(sx, sy, tsz, tsz); }
+            }
+        }
+        var i;
+        for (i = 0; i < this.resources.length; i++) { var rr = this.resources[i]; if (WorldMap.exploredAt(rr.x, rr.y)) rr.draw(); }
+        for (i = 0; i < this.buildings.length; i++) { var bb = this.buildings[i]; if (WorldMap.exploredAt(bb.x, bb.y)) bb.draw(); }
+        Brain.draw();
+        for (i = 0; i < this.animals.length; i++) { var aa = this.animals[i]; if (WorldMap.exploredAt(aa.x, aa.y)) aa.draw(); }
+        for (i = 0; i < this.rivals.length; i++) this.rivals[i].draw();
+        for (i = 0; i < this.caravans.length; i++) this.caravans[i].draw();
+        for (i = 0; i < this.warParties.length; i++) this.warParties[i].draw();
+        for (i = 0; i < this.villagers.length; i++) this.villagers[i].draw();
+        for (i = 0; i < this.projectiles.length; i++) this.projectiles[i].draw();
+
+        if (this.weather === 'rain') {
+            ctx.strokeStyle = 'rgba(147,197,253,0.4)'; ctx.lineWidth = 1;
+            var rainCount = Device.isMobile ? 40 : 90;
+            for (var q = 0; q < rainCount; q++) { var rx = rand(0, CONFIG.W), ry = rand(0, CONFIG.H); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 14); ctx.stroke(); }
+        }
+        if (nf > 0) { ctx.fillStyle = 'rgba(2,6,23,' + (nf * 0.62) + ')'; ctx.fillRect(0, 0, CONFIG.W, CONFIG.H); }
+        ctx.restore();
+
+        // Minimapa
+        miniCtx.drawImage(WorldMap.miniBase, 0, 0);
+        miniCtx.fillStyle = 'rgba(0,0,0,0.75)';
+        for (var mr = 0; mr < CONFIG.ROWS; mr += 2) for (var mc = 0; mc < CONFIG.COLS; mc += 2) if (WorldMap.explored[mr * CONFIG.COLS + mc] === 0) miniCtx.fillRect(mc, mr, 2, 2);
+        miniCtx.fillStyle = '#4ade80';
+        for (i = 0; i < this.villagers.length; i++) miniCtx.fillRect(this.villagers[i].x / CONFIG.TILE, this.villagers[i].y / CONFIG.TILE, 1.5, 1.5);
+        miniCtx.fillStyle = '#fbbf24';
+        for (i = 0; i < this.buildings.length; i++) miniCtx.fillRect(this.buildings[i].x / CONFIG.TILE, this.buildings[i].y / CONFIG.TILE, 2, 2);
+        miniCtx.fillStyle = '#dc2626';
+        for (i = 0; i < this.rivals.length; i++) if (this.rivals[i].alive) miniCtx.fillRect(this.rivals[i].x / CONFIG.TILE, this.rivals[i].y / CONFIG.TILE, 3, 3);
+        miniCtx.fillStyle = '#38bdf8';
+        for (i = 0; i < this.caravans.length; i++) miniCtx.fillRect(this.caravans[i].x / CONFIG.TILE, this.caravans[i].y / CONFIG.TILE, 2, 2);
+        miniCtx.strokeStyle = '#ffffff'; miniCtx.lineWidth = 0.6;
+        miniCtx.strokeRect(Cam.x / CONFIG.TILE, Cam.y / CONFIG.TILE, (CONFIG.W / z) / CONFIG.TILE, (CONFIG.H / z) / CONFIG.TILE);
+    },
+
+    dropRes: function(type) { var p = { x: Cam.x + CONFIG.W / Cam.zoom / 2, y: Cam.y + CONFIG.H / Cam.zoom / 2 }; var r = new Resource(p.x, p.y, type === 'food' ? 'berry' : type); r.amount = 60; r.max = 60; this.resources.push(r); this.log('🎁 Enviado ' + type, 'event-evolve'); },
+    dropWeapon: function(def) { var p = { x: Cam.x + CONFIG.W / Cam.zoom / 2, y: Cam.y + CONFIG.H / Cam.zoom / 2 }; this.resources.push(new Resource(p.x, p.y, 'tool', def)); this.log('🗡️ Forjado ' + def.n, 'event-evolve'); },
+    dropAnimal: function(def) { this.spawnAnimal(def); this.log('🐾 Enviado ' + def.n, 'event-evolve'); },
+    dropBuilding: function(def) { var p = { x: Cam.x + CONFIG.W / Cam.zoom / 2, y: Cam.y + CONFIG.H / Cam.zoom / 2 }; var b = new Building(p.x, p.y, { id: def.id, n: def.n, e: def.e, cap: def.cap || 0 }); this.buildings.push(b); this.assignHomeless(); this.log('🏗️ Alzado ' + def.n, 'event-evolve'); },
+    dropGold: function() { this.stock.gold += 50; this.log('🪙 +50 oro', 'event-trade'); },
+    dropFaith: function() { this.stock.faith += 50; this.log('🕊️ +50 fe', 'event-faith'); },
+    makeRain: function() { this.weather = 'rain'; this.log('🌧️ Lluvia', 'event-evolve'); },
+    bless: function() { for (var i = 0; i < this.villagers.length; i++) { var v = this.villagers[i]; v.hunger = 100; v.energy = 100; v.social = 100; v.mood = 100; v.hp = 100; } this.stock.knowledge += 100; window.UI.banner('✨ Bendición', 'magic'); },
+    dropKnow: function() { this.stock.knowledge += 200; this.log('💡 +200 saber', 'event-evolve'); },
+    revealMap: function() { for (var i = 0; i < WorldMap.explored.length; i++) WorldMap.explored[i] = 1; window.UI.banner('👁️ Mundo revelado', 'magic'); },
+    forceEureka: function() { this.stock.knowledge += 500; this.log('🔮 +500 saber', 'event-evolve'); },
+    summonCaravan: function() { if (!this.techs['currency']) { window.UI.banner('🪙 Necesitas Moneda', 'danger'); return; } if (this.caravans.length === 0) { this.spawnCaravan(); window.UI.banner('🐫 Caravana', 'trade'); } },
+    newGame: function() { if (confirm('¿Empezar de cero? Se borrará el guardado.')) { localStorage.removeItem('isla_imperio_v5'); location.reload(); } },
+
+    togglePause: function() { this.isPaused = !this.isPaused; document.getElementById('btnPause').innerText = this.isPaused ? '▶ REANUDAR' : '⏸ PAUSA'; document.getElementById('btnPauseTop').innerText = this.isPaused ? '▶' : '⏸'; },
+    changeSpeed: function(dir) { var speeds = [0.5, 1, 2, 4, 8]; var idx = speeds.indexOf(this.speed); idx = clamp(idx + dir, 0, speeds.length - 1); this.speed = speeds[idx]; },
+    exitGame: function() { if (confirm('¿Salir?')) { this.saveLocal(true); location.reload(); } },
+
+    serialize: function() {
+        return {
+            v: 'IMPERIO5', god: this.godName, t: this.time, d: this.day, era: this.era, w: this.weather,
+            techs: this.techs, stock: this.stock, logs: this.logs.slice(0, 30), activeGods: this.activeGods,
+            vs: this.villageStart, lcd: this.lastCaravanDay, cam: { x: Cam.x, y: Cam.y, z: Cam.zoom },
+            villagers: this.villagers.map(function(v) { return { id: v.id, n: v.name, x: v.x, y: v.y, age: v.age, ma: v.maxAge, g: v.gender, hp: v.hp, hu: v.hunger, en: v.energy, so: v.social, mo: v.mood, sp: v.spouseId, ch: v.isChief, be: v.believer, inv: v.inv, wep: v.weapon ? v.weapon.id : null, sk: v.skills, pr: v.profession, kn: v.known, pe: v.pers ? v.pers.id : null, tr: v.traits, li: v.like, sc: v.skinColor, sh: v.shirtColor }; }),
+            animals: this.animals.map(function(a) { return { id: a.id, x: a.x, y: a.y, did: a.data.id, hp: a.hp }; }),
+            resources: this.resources.map(function(r) { return { id: r.id, x: r.x, y: r.y, t: r.type, amt: r.amount, mx: r.max, wid: r.toolData ? r.toolData.id : null }; }),
+            buildings: this.buildings.map(function(b) { return { id: b.id, x: b.x, y: b.y, did: b.def.id, n: b.def.n, e: b.def.e, cap: b.def.cap || 0, occ: b.occIds, gr: b.growth }; }),
+            rivals: this.rivals.map(function(r) { return { id: r.id, x: r.x, y: r.y, n: r.name, c: r.color, p: r.pop, s: r.strength, a: r.alive, h: r.hostile, wc: r.warCooldown }; })
+        };
+    },
+    deserialize: function(d) {
+        if (!d || d.v !== 'IMPERIO5') return;
+        WorldMap.generate();
+        this.godName = d.god; this.time = d.t; this.day = d.d; this.era = d.era; this.weather = d.w;
+        this.techs = d.techs; this.stock = d.stock; this.logs = d.logs || []; this.activeGods = d.activeGods || {};
+        this.villageStart = d.vs; this.lastCaravanDay = d.lcd || 0;
+        this.villagers = d.villagers.map(function(vd) {
+            var pers = null; for (var p = 0; p < PERSONALITIES.length; p++) if (PERSONALITIES[p].id === vd.pe) pers = PERSONALITIES[p];
+            var v = new Villager(vd.x, vd.y, vd.age, { name: vd.n, gender: vd.g, pers: pers, traits: vd.tr, like: vd.li });
+            v.id = vd.id; v.maxAge = vd.ma; v.hp = vd.hp; v.hunger = vd.hu; v.energy = vd.en; v.social = vd.so; v.mood = vd.mo;
+            v.spouseId = vd.sp; v.isChief = vd.ch; v.believer = vd.be; v.inv = vd.inv; v.skills = vd.sk;
+            v.profession = vd.pr; v.known = vd.kn || ['huts']; v.skinColor = vd.sc; v.shirtColor = vd.sh;
+            if (vd.wep) for (var i2 = 0; i2 < DB_WEAPONS.length; i2++) if (DB_WEAPONS[i2].id === vd.wep) v.weapon = DB_WEAPONS[i2];
+            return v;
+        });
+        this.animals = d.animals.map(function(ad) { var def = null; for (var i3 = 0; i3 < DB_ANIMALS.length; i3++) if (DB_ANIMALS[i3].id === ad.did) def = DB_ANIMALS[i3]; if (!def) def = DB_ANIMALS[0]; var a = new Animal(ad.x, ad.y, def); a.id = ad.id; a.hp = ad.hp; return a; });
+        this.resources = d.resources.map(function(rd) { var td = null; if (rd.wid) for (var i4 = 0; i4 < DB_WEAPONS.length; i4++) if (DB_WEAPONS[i4].id === rd.wid) td = DB_WEAPONS[i4]; var r = new Resource(rd.x, rd.y, rd.t, td); r.id = rd.id; r.amount = rd.amt; r.max = rd.mx; return r; });
+        this.buildings = d.buildings.map(function(bd) { var b = new Building(bd.x, bd.y, { id: bd.did, n: bd.n, e: bd.e, cap: bd.cap }); b.id = bd.id; b.occIds = bd.occ || []; b.growth = bd.gr || 0; return b; });
+        this.rivals = (d.rivals || []).map(function(rd) { var r = new RivalVillage(rd.x, rd.y, rd.n, rd.c); r.id = rd.id; r.pop = rd.p; r.strength = rd.s; r.alive = rd.a; r.hostile = rd.h; r.warCooldown = rd.wc || 0; return r; });
+        this.projectiles = []; this.caravans = []; this.warParties = [];
+        if (d.cam) { Cam.zoom = d.cam.z; Cam.x = d.cam.x; Cam.y = d.cam.y; Cam.clamp(); }
+        else Cam.centerOn(this.villageCenter().x, this.villageCenter().y);
+        var c = this.villageCenter();
+        WorldMap.reveal(c.x, c.y, 9);
+        for (var i = 0; i < this.villagers.length; i++) WorldMap.reveal(this.villagers[i].x, this.villagers[i].y, 3);
+        this.assignChief();
+        document.getElementById('uiGod').innerText = '👑 ' + this.godName;
+        window.UI.renderTechs(); window.UI.renderPantheon();
+        this.log('🔄 Cargado.', 'event-evolve');
+        this.loop();
+    },
+    saveLocal: function(auto) { try { localStorage.setItem('isla_imperio_v5', JSON.stringify(this.serialize())); if (!auto) this.log('💾 Guardado.', 'event-evolve'); } catch (e) { console.error(e); } },
+    loadLocal: function(init) { try { var d = localStorage.getItem('isla_imperio_v5'); if (d) { this.deserialize(JSON.parse(d)); if (!init) this.log('📂 Cargado.', 'event-evolve'); } else if (!init) { this.initWorld(); this.log('🌅 ' + this.godName + ' desciende.', 'event-evolve'); this.loop(); } } catch (e) { console.error(e); } },
+    exportSave: function() { var blob = new Blob([JSON.stringify(this.serialize(), null, 2)], { type: 'application/json' }); var url = URL.createObjectURL(blob); var a = document.createElement('a'); a.href = url; a.download = 'isla_' + this.godName + '_dia' + this.day + '.json'; a.click(); URL.revokeObjectURL(url); },
+    importSave: function(ev) { var f = ev.target.files[0]; if (!f) return; var reader = new FileReader(); var self = this; reader.onload = function(e) { try { self.deserialize(JSON.parse(e.target.result)); self.log('📥 Importado.', 'event-evolve'); } catch (err) { self.log('❌ Inválido.', 'event-death'); } }; reader.readAsText(f); }
+};
+
+// ---------------- INTERFAZ ----------------
+window.UI = {
+    bannerTimer: null,
+    banner: function(text, cls) {
+        var el = document.getElementById('eventBanner');
+        el.innerText = text; el.className = 'show ' + (cls || '');
+        clearTimeout(this.bannerTimer);
+        this.bannerTimer = setTimeout(function() { el.className = ''; }, 4200);
+    },
+    togglePanel: function(id, force) {
+        var el = document.getElementById(id); if (!el) return;
+        if (force) { el.style.display = 'flex'; if (id === 'panelTech') this.renderTechs(); if (id === 'panelPantheon') this.renderPantheon(); return; }
+        el.style.display = (el.style.display === 'none' || el.style.display === '') ? 'flex' : 'none';
+        if (id === 'panelTech' && el.style.display === 'flex') this.renderTechs();
+        if (id === 'panelPantheon' && el.style.display === 'flex') this.renderPantheon();
+    },
+    clickAt: function(wx, wy) {
+        for (var i = 0; i < window.Game.buildings.length; i++) {
+            var b = window.Game.buildings[i];
+            if (Math.hypot(b.x - wx, b.y - wy) < 34) { this.showHouse(b); return; }
+        }
+    },
+    showHouse: function(b) {
+        var list = document.getElementById('houseResidentsList');
+        var html = '<h3 style="margin-bottom:10px;color:var(--gd);">' + b.def.e + ' ' + b.def.n + (b.def.cap > 0 ? ' (Cap: ' + b.def.cap + ')' : '') + '</h3>';
+        if (b.def.id === 'farm') html += '<p>🌾 Crecimiento: ' + Math.floor(b.growth) + '%</p>';
+        if (b.occIds.length === 0) html += '<p style="color:var(--td);">Sin residentes.</p>';
+        else {
+            for (var i = 0; i < b.occIds.length; i++) {
+                var v = null;
+                for (var j = 0; j < window.Game.villagers.length; j++) if (window.Game.villagers[j].id === b.occIds[i]) { v = window.Game.villagers[j]; break; }
+                if (!v) continue;
+                var traitStr = '';
+                for (var t = 0; t < v.traits.length; t++) { for (var tt = 0; tt < TRAITS.length; tt++) if (TRAITS[tt].id === v.traits[t]) traitStr += TRAITS[tt].e; }
+                html += '<div class="house-resident"><span>' + (v.gender === 'M' ? '👨' : '👩') + ' ' + v.name + ' (' + Math.floor(v.age) + 'a) ' + traitStr +
+                    (v.believer ? ' 🕊️' : '') + '<br><span class="detail">' + (v.pers ? v.pers.e + ' ' + v.pers.n : '') + ' · Le gusta ' + v.like + '</span></span>' +
+                    '<span class="role">' + (v.isChief ? '👑 Jefe' : v.profession) + '</span></div>';
+            }
+        }
+        list.innerHTML = html;
+        document.getElementById('popupHouse').style.display = 'flex';
+    },
+    addSection: function(container, title, items) {
+        var section = document.createElement('div'); section.className = 'section';
+        var titleDiv = document.createElement('div'); titleDiv.className = 'section-title'; titleDiv.innerText = title;
+        titleDiv.onclick = function() { section.classList.toggle('active'); };
+        var body = document.createElement('div'); body.className = 'section-body';
+        var content = document.createElement('div'); content.className = 'section-content';
+        var grid = document.createElement('div'); grid.className = 'power-grid';
+        for (var i = 0; i < items.length; i++) {
+            (function(item) {
+                var btn = document.createElement('div');
+                btn.className = 'power-btn';
+                btn.innerHTML = '<span class="icon">' + item.e + '</span>' + item.n;
+                btn.onclick = item.fn;
+                grid.appendChild(btn);
+            })(items[i]);
+        }
+        content.appendChild(grid); body.appendChild(content); section.appendChild(titleDiv); section.appendChild(body); container.appendChild(section);
+    },
+    init: function() {
+        var cont = document.getElementById('powersContainer'); cont.innerHTML = '';
+        var G = window.Game;
+        this.addSection(cont, '📦 Recursos', [
+            { n: 'Bayas', e: '🍇', fn: function() { G.dropRes('food'); } },
+            { n: 'Madera', e: '🪵', fn: function() { G.dropRes('wood'); } },
+            { n: 'Piedra', e: '🪨', fn: function() { G.dropRes('stone'); } },
+            { n: 'Mineral', e: '⛏️', fn: function() { G.dropRes('ore'); } },
+            { n: 'Oro', e: '🪙', fn: function() { G.dropGold(); } },
+            { n: 'Fe', e: '🕊️', fn: function() { G.dropFaith(); } }
+        ]);
+        this.addSection(cont, '🕊️ Milagros', [
+            { n: 'Sanación', e: '✨', fn: function() { G.miracleHeal(); } },
+            { n: 'Cosechas', e: '🌾', fn: function() { G.miracleCrops(); } },
+            { n: 'Conversión', e: '🙏', fn: function() { G.miracleConvert(); } }
+        ]);
+        this.addSection(cont, '⚡ Cataclismos', [
+            { n: 'Rayo', e: '⚡', fn: function() { G.lightning(); } },
+            { n: 'Terremoto', e: '🌋', fn: function() { G.earthquake(); } },
+            { n: 'Plaga', e: '🦠', fn: function() { G.plague(); } },
+            { n: 'Amor', e: '💖', fn: function() { G.love(); } },
+            { n: 'Meteoros', e: '☄️', fn: function() { G.meteorShower(); } }
+        ]);
+        this.addSection(cont, '🐫 Comercio', [{ n: 'Caravana', e: '🐫', fn: function() { G.summonCaravan(); } }]);
+        this.addSection(cont, '🗡️ Arsenal', DB_WEAPONS.map(function(w) { return { n: w.n, e: w.e, fn: function() { G.dropWeapon(w); } }; }));
+        this.addSection(cont, '🐾 Fauna', DB_ANIMALS.map(function(a) { return { n: a.n, e: a.e, fn: function() { G.dropAnimal(a); } }; }));
+        this.addSection(cont, '🏗️ Monumentos', DB_BUILDINGS.map(function(b) { return { n: b.n, e: b.e, fn: function() { G.dropBuilding(b); } }; }));
+        this.addSection(cont, '✨ Divino', [
+            { n: 'Lluvia', e: '🌧️', fn: function() { G.makeRain(); } },
+            { n: 'Bendecir', e: '✨', fn: function() { G.bless(); } },
+            { n: 'Saber', e: '💡', fn: function() { G.dropKnow(); } },
+            { n: 'Revelar', e: '👁️', fn: function() { G.revealMap(); } },
+            { n: 'Inspirar', e: '🔮', fn: function() { G.forceEureka(); } }
+        ]);
+        this.addSection(cont, '💾 Guardado', [
+            { n: 'Guardar', e: '💾', fn: function() { G.saveLocal(); } },
+            { n: 'Cargar', e: '📂', fn: function() { G.loadLocal(); } },
+            { n: 'Exportar', e: '📤', fn: function() { G.exportSave(); } },
+            { n: 'Importar', e: '📥', fn: function() { document.getElementById('fileInput').click(); } },
+            { n: 'Nueva', e: '🔄', fn: function() { G.newGame(); } }
+        ]);
+        this.renderTechs();
+        this.renderPantheon();
+    },
+    renderTechs: function() {
+        var G = window.Game, el = document.getElementById('techList'); if (!el) return;
+        var html = '';
+        for (var i = 0; i < TECHS.length; i++) {
+            var t = TECHS[i]; var done = !!G.techs[t.id]; var reqOk = true;
+            for (var j = 0; j < t.req.length; j++) if (!G.techs[t.req[j]]) reqOk = false;
+            if (done) html += '<div class="tech-item done"><span class="t-ico">' + t.e + '</span><span class="t-name">' + t.n + '<br><small style="color:var(--td)">' + t.fx + '</small></span><span style="color:var(--ac)">✔</span></div>';
+            else if (reqOk) { var pct = clamp(G.stock.knowledge / t.cost * 100, 0, 100); html += '<div class="tech-item avail"><span class="t-ico">' + t.e + '</span><span class="t-name">' + t.n + '<br><small style="color:var(--td)">' + t.fx + '</small><div class="tech-progress"><div style="width:' + pct + '%"></div></div></span><span style="color:var(--gd)">' + Math.floor(Math.min(G.stock.knowledge, t.cost)) + '/' + t.cost + '</span></div>'; }
+            else html += '<div class="tech-item locked"><span class="t-ico">' + t.e + '</span><span class="t-name">' + t.n + '</span><span>🔒</span></div>';
+        }
+        el.innerHTML = html;
+    },
+    renderPantheon: function() {
+        var G = window.Game, el = document.getElementById('pantheonList'); if (!el) return;
+        var html = '<p style="font-size:.65rem;color:var(--td);margin-bottom:8px;">Activa dioses con Fe. Sus bendiciones son permanentes.</p>';
+        for (var i = 0; i < PANTHEON.length; i++) {
+            var g = PANTHEON[i];
+            var active = G.activeGods[g.id];
+            var canAfford = G.stock.faith >= g.cost;
+            html += '<div class="god-item ' + (active ? 'active' : '') + '">' +
+                '<span class="t-ico">' + g.e + '</span>' +
+                '<span class="t-name"><b>' + g.n + '</b><br><small style="color:var(--td)">' + g.domain + ': ' + g.fx + '</small></span>' +
+                (active ? '<span style="color:var(--gd)">✨</span>' : '<button ' + (canAfford ? '' : 'disabled') + ' onclick="window.Game.activateGod(\'' + g.id + '\')">' + g.cost + '🕊️</button>') +
+                '</div>';
+        }
+        // Rivales
+        html += '<h3 style="margin-top:14px;margin-bottom:8px;color:var(--dg);">⚔️ Aldeas Rivales</h3>';
+        var aliveRivals = G.rivals.filter(function(r) { return r.alive; });
+        if (aliveRivals.length === 0) html += '<p style="font-size:.65rem;color:var(--td);">Has conquistado todas las aldeas.</p>';
+        else {
+            for (var j = 0; j < aliveRivals.length; j++) {
+                var r = aliveRivals[j];
+                html += '<div class="rival-item">' +
+                    '<div class="rival-row"><span><b>' + r.name + '</b> ' + (r.hostile ? '⚔️' : '🏘️') + '</span><span>👥' + Math.floor(r.pop) + '</span></div>' +
+                    '<div class="rival-row"><span style="font-size:.6rem;color:var(--td)">Fuerza: ' + r.strength + '</span>' +
+                    '<button onclick="window.Game.declareWarOn(\'' + r.id + '\')">⚔️ Atacar</button></div></div>';
+            }
+        }
+        el.innerHTML = html;
+    },
+    update: function() {
+        var G = window.Game;
+        var h = Math.floor(G.timeOfDay * 24), m = Math.floor((G.timeOfDay * 24 * 60) % 60);
+        document.getElementById('uiTime').innerText = '🕒 ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+        document.getElementById('uiWeather').innerText = G.weather === 'rain' ? '🌧️' : '🌤';
+        document.getElementById('uiPop').innerText = '👥 ' + G.villagers.length;
+        document.getElementById('uiFood').innerText = '🍎 ' + Math.floor(G.stock.food);
+        document.getElementById('uiWood').innerText = '🪵 ' + Math.floor(G.stock.wood);
+        document.getElementById('uiStone').innerText = '🪨 ' + Math.floor(G.stock.stone);
+        document.getElementById('uiGold').innerText = '🪙 ' + Math.floor(G.stock.gold);
+        document.getElementById('uiFaith').innerText = '🕊️ ' + Math.floor(G.stock.faith);
+        document.getElementById('uiKnowledge').innerText = '🧠 ' + Math.floor(G.stock.knowledge);
+        document.getElementById('uiDefense').innerText = '🛡️ ' + G.defenseRating();
+        document.getElementById('uiHouses').innerText = '🏠 ' + G.buildings.filter(function(b) { return b.def.cap > 0; }).length;
+        document.getElementById('uiRivals').innerText = '⚔️ ' + G.rivals.filter(function(r) { return r.alive; }).length;
+        document.getElementById('uiEra').innerText = CONFIG.ERAS[clamp(G.era, 0, CONFIG.ERAS.length - 1)];
+        // Re-render pantheon periodically para mostrar estado
+        if (G.time % 1000 < CONFIG.TICK) this.renderPantheon();
+    },
+    renderLogs: function() {
+        var el = document.getElementById('chroniclesLog'); var html = '';
+        for (var i = 0; i < window.Game.logs.length; i++) { var l = window.Game.logs[i]; html += '<div class="log-entry ' + l.type + '"><span class="log-time">' + l.time + '</span> ' + l.msg + '</div>'; }
+        el.innerHTML = html;
+    }
+};
+
+window.UI.init();
+document.getElementById('godNameInput').addEventListener('keypress', function(e) { if (e.key === 'Enter') window.Game.startGame(); });
+</script>
+</body>
+</html>
