@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ania 3D Pro v9</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; user-select:none; }
+html, body { width:100%; height:100%; overflow:hidden; background:transparent;
+  font-family:"Segoe UI", system-ui, sans-serif; color:#e5e7eb; }
+#view { position:absolute; inset:0; cursor:grab; }
+#view:active { cursor:grabbing; }
+canvas { outline:none; display:block; }
+#hud { position:absolute; left:50%; bottom:6px; transform:translateX(-50%);
+  padding:4px 10px; border-radius:999px; font-size:10px; font-weight:500;
+  background:rgba(15,23,42,.6); border:1px solid rgba(34,211,238,.4);
+  backdrop-filter:blur(10px); z-index:10; white-space:nowrap; }
+#holo { position:absolute; inset:0; display:grid; place-items:center;
+  z-index:2; pointer-events:none; }
+#core { width:60px; height:60px; border-radius:50%;
+  background:radial-gradient(circle at 30% 30%, #fff, #22d3ee 35%, #7c3aed 75%);
+  box-shadow:0 0 30px rgba(34,211,238,.8), 0 0 60px rgba(124,58,237,.5);
+  animation:pulse 2.2s ease-in-out infinite; }
+#msg { position:absolute; bottom:26px; left:50%; transform:translateX(-50%);
+  font-size:9.5px; font-weight:500; white-space:nowrap;
+  text-shadow:0 1px 4px rgba(0,0,0,.7); }
+#progress { position:absolute; bottom:18px; left:50%; transform:translateX(-50%);
+  width:110px; height:2px; background:rgba(34,211,238,.2);
+  border-radius:2px; overflow:hidden; display:none; }
+#progressBar { height:100%; width:0%;
+  background:linear-gradient(90deg, #22d3ee, #7c3aed); transition:width .2s; }
+#error { position:absolute; top:6px; left:50%; transform:translateX(-50%);
+  background:rgba(239,68,68,.25); border:1px solid rgba(239,68,68,.5);
+  color:#fecaca; padding:4px 8px; border-radius:6px; font-size:9.5px;
+  z-index:20; max-width:92%; text-align:center; backdrop-filter:blur(8px); }
+#animIndicator { position:absolute; top:8px; right:8px; padding:4px 8px;
+  border-radius:6px; background:rgba(124,58,237,.2);
+  border:1px solid rgba(124,58,237,.4); font-size:9px; font-weight:600;
+  color:#c4b5fd; z-index:15; opacity:0; transition:opacity .3s; }
+#animIndicator.show { opacity:1; }
+#radarDot { display:inline-block; width:7px; height:7px; border-radius:50%;
+  background:#10b981; box-shadow:0 0 6px #10b981; margin-right:5px;
+  animation:radarPulse 2s ease-in-out infinite; }
+#radarDot.paused { background:#f59e0b; box-shadow:0 0 6px #f59e0b; }
+@keyframes radarPulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+#actionSheet { position:fixed; left:0; right:0; bottom:0; max-height:90%;
+  background:rgba(15,23,42,.97); border-top:1px solid rgba(34,211,238,.3);
+  border-radius:20px 20px 0 0; backdrop-filter:blur(24px);
+  box-shadow:0 -20px 60px rgba(0,0,0,.6), 0 0 40px rgba(34,211,238,.15);
+  z-index:1000; transform:translateY(100%);
+  transition:transform .35s cubic-bezier(.4,0,.2,1); overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:#22d3ee transparent; }
+#actionSheet::-webkit-scrollbar { width:4px; }
+#actionSheet::-webkit-scrollbar-thumb { background:linear-gradient(#22d3ee,#7c3aed); border-radius:2px; }
+#actionSheet.show { transform:translateY(0); }
+.as-handle { width:40px; height:4px; border-radius:2px;
+  background:rgba(148,163,184,.4); margin:8px auto 6px; }
+.as-header { padding:8px 16px 14px; display:flex;
+  align-items:center; justify-content:space-between;
+  border-bottom:1px solid rgba(34,211,238,.15); }
+.as-greeting { font-size:11px; color:#94a3b8; font-weight:500; }
+.as-time { font-size:22px; font-weight:700;
+  background:linear-gradient(135deg,#22d3ee,#c4b5fd);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  background-clip:text; letter-spacing:-.5px; }
+.as-date { font-size:10px; color:#94a3b8; text-transform:capitalize; letter-spacing:.5px; }
+.as-close { width:26px; height:26px; border-radius:50%;
+  background:rgba(148,163,184,.2); border:none; color:#e5e7eb;
+  font-size:13px; cursor:pointer; display:flex; align-items:center;
+  justify-content:center; transition:all .15s; }
+.as-close:hover { background:rgba(239,68,68,.3); color:#fca5a5; }
+.as-quote { padding:10px 16px;
+  background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(34,211,238,.08));
+  border-bottom:1px solid rgba(34,211,238,.1); font-size:10.5px;
+  color:#cbd5e1; font-style:italic; line-height:1.5; }
+.as-quote-author { font-size:9px; color:#64748b; margin-top:3px; font-style:normal; }
+.as-section { padding:12px 14px; border-bottom:1px solid rgba(148,163,184,.08); }
+.as-section-title { font-size:9px; font-weight:700; text-transform:uppercase;
+  letter-spacing:1.5px; color:#64748b; margin-bottom:8px; padding-left:2px; }
+.as-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+.as-app { display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:8px 4px; border-radius:12px; cursor:pointer; transition:all .18s;
+  background:rgba(30,41,59,.4); border:1px solid transparent; }
+.as-app:hover { background:rgba(34,211,238,.12); border-color:rgba(34,211,238,.3);
+  transform:translateY(-2px); }
+.as-app:active { transform:scale(.95); }
+.as-app-icon { width:38px; height:38px; border-radius:11px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; box-shadow:0 4px 10px rgba(0,0,0,.3); position:relative; }
+.as-app-icon.cyan { background:linear-gradient(135deg,#22d3ee,#0891b2); }
+.as-app-icon.purple { background:linear-gradient(135deg,#a78bfa,#7c3aed); }
+.as-app-icon.pink { background:linear-gradient(135deg,#f472b6,#db2777); }
+.as-app-icon.orange { background:linear-gradient(135deg,#fb923c,#ea580c); }
+.as-app-icon.green { background:linear-gradient(135deg,#4ade80,#16a34a); }
+.as-app-icon.red { background:linear-gradient(135deg,#f87171,#dc2626); }
+.as-app-icon.blue { background:linear-gradient(135deg,#60a5fa,#2563eb); }
+.as-app-icon.yellow { background:linear-gradient(135deg,#fbbf24,#d97706); }
+.as-app-icon.slate { background:linear-gradient(135deg,#64748b,#334155); }
+.as-app-icon.teal { background:linear-gradient(135deg,#2dd4bf,#0d9488); }
+.as-badge { position:absolute; top:-3px; right:-3px; background:#ef4444;
+  color:#fff; font-size:8px; font-weight:700; min-width:14px; height:14px;
+  border-radius:7px; display:flex; align-items:center; justify-content:center;
+  padding:0 3px; box-shadow:0 2px 4px rgba(239,68,68,.5);
+  border:1.5px solid rgba(15,23,42,.9); }
+.as-app-label { font-size:9.5px; color:#cbd5e1; font-weight:500;
+  text-align:center; line-height:1.1; max-width:100%; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.as-list { display:flex; flex-direction:column;
+  background:rgba(30,41,59,.4); border-radius:12px; overflow:hidden; }
+.as-list-item { padding:10px 14px; display:flex; align-items:center;
+  gap:10px; cursor:pointer; transition:all .15s;
+  border-bottom:1px solid rgba(148,163,184,.08); font-size:12px; }
+.as-list-item:last-child { border-bottom:none; }
+.as-list-item:hover { background:rgba(34,211,238,.08); }
+.as-list-item:active { background:rgba(34,211,238,.15); }
+.as-list-icon { width:28px; height:28px; border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; flex-shrink:0; }
+.as-list-content { flex:1; min-width:0; }
+.as-list-title { font-weight:500; color:#e5e7eb; }
+.as-list-sub { font-size:10px; color:#64748b; margin-top:1px; }
+.as-list-arrow { color:#64748b; font-size:11px; }
+.as-modal { position:absolute; inset:0; background:rgba(15,23,42,.98);
+  backdrop-filter:blur(20px); z-index:10; display:none;
+  flex-direction:column; border-radius:20px 20px 0 0; }
+.as-modal.show { display:flex; animation:fadeSlideUp .25s ease; }
+.as-modal-header { padding:12px 16px; display:flex;
+  align-items:center; gap:10px; border-bottom:1px solid rgba(34,211,238,.15); }
+.as-modal-back { width:28px; height:28px; border-radius:50%;
+  background:rgba(34,211,238,.15); border:none; color:#22d3ee;
+  font-size:14px; cursor:pointer; display:flex; align-items:center;
+  justify-content:center; transition:all .15s; }
+.as-modal-back:hover { background:rgba(34,211,238,.25); }
+.as-modal-title { font-size:13px; font-weight:600; color:#e5e7eb; }
+.as-modal-list { flex:1; overflow-y:auto; padding:8px 12px;
+  scrollbar-width:thin; scrollbar-color:#22d3ee transparent; }
+.as-modal-list::-webkit-scrollbar { width:4px; }
+.as-modal-list::-webkit-scrollbar-thumb { background:linear-gradient(#22d3ee,#7c3aed); border-radius:2px; }
+.as-avatar-item { padding:10px 12px; margin-bottom:4px; border-radius:10px;
+  cursor:pointer; display:flex; align-items:center; gap:10px;
+  background:rgba(30,41,59,.4); border:1px solid transparent; transition:all .15s; }
+.as-avatar-item:hover { background:rgba(34,211,238,.1); border-color:rgba(34,211,238,.2); }
+.as-avatar-item.current { background:rgba(34,211,238,.15); border-color:rgba(34,211,238,.4); }
+.as-avatar-icon { width:32px; height:32px; border-radius:50%;
+  background:linear-gradient(135deg,#22d3ee,#7c3aed);
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; flex-shrink:0; }
+.as-avatar-name { flex:1; font-size:12px; font-weight:500;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.as-avatar-current-badge { font-size:9px; padding:2px 6px; border-radius:8px;
+  background:rgba(34,211,238,.25); color:#22d3ee; font-weight:600; }
+.as-avatar-empty { padding:30px; text-align:center; color:#64748b; font-size:11px; }
+.panel { position:absolute; background:rgba(15,23,42,.96); border-radius:14px;
+  z-index:1500; backdrop-filter:blur(18px);
+  box-shadow:0 20px 50px rgba(0,0,0,.6); display:none;
+  flex-direction:column; overflow:hidden; }
+.panel.show { display:flex; animation:slideIn .25s cubic-bezier(.4,0,.2,1); }
+.panel-h { padding:10px 12px; border-bottom:1px solid rgba(148,163,184,.15);
+  display:flex; align-items:center; justify-content:space-between; }
+.panel-t { font-size:11px; font-weight:600; }
+.panel-x { width:20px; height:20px; border-radius:5px; background:transparent;
+  border:none; color:#94a3b8; cursor:pointer; font-size:13px; }
+.panel-x:hover { color:#f87171; }
+.panel-body { flex:1; overflow-y:auto; padding:10px;
+  scrollbar-width:thin; scrollbar-color:#22d3ee transparent; max-height:420px; }
+.panel-body::-webkit-scrollbar { width:4px; }
+.panel-body::-webkit-scrollbar-thumb { background:linear-gradient(#22d3ee,#7c3aed); border-radius:2px; }
+#pcPanel { right:8px; top:40px; width:min(270px, calc(100% - 16px));
+  max-height:min(420px, calc(100% - 56px)); border:1px solid rgba(96,165,250,.4); }
+#pcPanel .panel-h { background:rgba(96,165,250,.12); }
+#pcPanel .panel-t { color:#60a5fa; }
+.pc-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+.pc-stat { background:rgba(30,41,59,.5); border-radius:8px; padding:8px 4px; text-align:center; }
+.pc-stat-val { font-size:16px; font-weight:700; color:#60a5fa; font-variant-numeric:tabular-nums; }
+.pc-stat-lbl { font-size:8px; color:#64748b; text-transform:uppercase; letter-spacing:.5px; margin-top:2px; }
+.pc-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+.pc-act { padding:8px 4px; border-radius:8px; background:rgba(30,41,59,.5);
+  border:1px solid rgba(148,163,184,.15); color:#cbd5e1; font-size:10px;
+  cursor:pointer; text-align:center; transition:all .15s; }
+.pc-act:hover { background:rgba(96,165,250,.15); border-color:rgba(96,165,250,.4); color:#60a5fa; }
+.pc-cmd-row { display:flex; gap:5px; }
+.pc-cmd-input { flex:1; background:rgba(30,41,59,.6);
+  border:1px solid rgba(148,163,184,.2); border-radius:7px;
+  padding:7px 9px; color:#e5e7eb; font-size:11px; outline:none; font-family:inherit; }
+.pc-cmd-input:focus { border-color:#60a5fa; }
+.pc-cmd-btn { padding:7px 12px; border-radius:7px;
+  background:linear-gradient(135deg,#60a5fa,#2563eb);
+  border:none; color:#fff; font-size:11px; font-weight:600; cursor:pointer; }
+.pc-hint { font-size:9px; color:#64748b; margin-top:6px; line-height:1.4; }
+#usbPanel { left:8px; top:40px; width:min(300px, calc(100% - 16px));
+  max-height:min(500px, calc(100% - 56px)); border:1px solid rgba(16,185,129,.4); }
+#usbPanel .panel-h { background:rgba(16,185,129,.12); }
+#usbPanel .panel-t { color:#10b981; }
+.usb-radar-status { font-size:9px; padding:2px 8px; border-radius:10px;
+  background:rgba(16,185,129,.2); color:#10b981; font-weight:600; }
+.usb-radar-status.paused { background:rgba(245,158,11,.2); color:#f59e0b; }
+.usb-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:10px; }
+.usb-card { background:rgba(30,41,59,.5); border-radius:8px; padding:8px 4px; text-align:center; }
+.usb-card-val { font-size:15px; font-weight:700; color:#10b981; font-variant-numeric:tabular-nums; }
+.usb-card-lbl { font-size:7.5px; color:#64748b; text-transform:uppercase; letter-spacing:.5px; margin-top:2px; }
+.usb-drives-title { font-size:9px; color:#64748b; text-transform:uppercase;
+  letter-spacing:1px; margin:8px 0 5px; font-weight:700; }
+.usb-drive { padding:8px; border-radius:8px; background:rgba(30,41,59,.5);
+  margin-bottom:5px; border:1px solid rgba(148,163,184,.1); }
+.usb-drive-row1 { display:flex; align-items:center; gap:7px; margin-bottom:3px; }
+.usb-drive-letter { font-weight:700; color:#10b981; font-size:13px;
+  width:26px; font-family:'Consolas',monospace; }
+.usb-drive-name { flex:1; font-size:11px; color:#e5e7eb; font-weight:500;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.usb-drive-owner { font-size:8.5px; padding:1px 6px; border-radius:6px;
+  background:rgba(124,58,237,.2); color:#c4b5fd; font-weight:600; }
+.usb-drive-type { font-size:8px; padding:1px 5px; border-radius:5px;
+  background:rgba(96,165,250,.2); color:#60a5fa; }
+.usb-drive-row2 { display:flex; justify-content:space-between;
+  font-size:9px; color:#94a3b8; margin-top:2px; }
+.usb-drive-row2 b { color:#cbd5e1; }
+.usb-empty { padding:14px; text-align:center; color:#64748b; font-size:10px; }
+.usb-history { margin-top:10px; }
+.usb-history-title { font-size:9px; color:#64748b; text-transform:uppercase;
+  letter-spacing:1px; margin-bottom:5px; font-weight:700; }
+.usb-history-item { padding:6px 8px; border-radius:6px; background:rgba(30,41,59,.4);
+  margin-bottom:3px; font-size:9.5px; display:flex; justify-content:space-between;
+  gap:6px; border-left:2px solid #10b981; }
+.usb-history-item .hi-left { flex:1; color:#cbd5e1; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.usb-history-item .hi-right { color:#10b981; font-weight:600; white-space:nowrap; }
+.usb-history-item.ext { border-left-color:#a855f7; }
+#pomodoroPanel { left:8px; bottom:8px; width:min(240px, calc(100% - 16px));
+  border:1px solid rgba(239,68,68,.4); }
+#pomodoroPanel .panel-h { background:rgba(239,68,68,.12); }
+#pomodoroPanel .panel-t { color:#f87171; }
+.pomo-display { padding:16px; text-align:center; }
+.pomo-time { font-size:36px; font-weight:700; font-variant-numeric:tabular-nums;
+  background:linear-gradient(135deg,#f87171,#fbbf24);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:-1px; }
+.pomo-status { font-size:10px; color:#94a3b8; margin-top:4px;
+  text-transform:uppercase; letter-spacing:1px; font-weight:600; }
+.pomo-controls { display:flex; gap:6px; padding:0 12px 12px; }
+.pomo-btn { flex:1; padding:7px; border-radius:8px; background:rgba(30,41,59,.6);
+  border:1px solid rgba(148,163,184,.2); color:#e5e7eb;
+  font-size:11px; font-weight:500; cursor:pointer; transition:all .15s; }
+.pomo-btn:hover { background:rgba(34,211,238,.15); border-color:rgba(34,211,238,.3); }
+.pomo-btn.primary { background:linear-gradient(135deg,#ef4444,#dc2626);
+  border:none; color:#fff; }
+.pomo-btn.primary:hover { transform:scale(1.03); }
+#tasksPanel { right:8px; bottom:8px; width:min(260px, calc(100% - 16px));
+  height:min(340px, calc(100% - 16px)); border:1px solid rgba(34,211,238,.4); }
+#tasksPanel .panel-h { background:rgba(34,211,238,.1); }
+#tasksPanel .panel-t { color:#22d3ee; }
+.tasks-count { font-size:9px; padding:2px 7px; border-radius:8px;
+  background:rgba(34,211,238,.2); color:#22d3ee; font-weight:600; }
+.tasks-form { padding:8px; display:flex; gap:4px;
+  border-bottom:1px solid rgba(148,163,184,.1); }
+.tasks-input { flex:1; background:rgba(30,41,59,.6);
+  border:1px solid rgba(148,163,184,.2); border-radius:7px;
+  padding:6px 9px; color:#e5e7eb; font-size:11px; outline:none; font-family:inherit; }
+.tasks-input:focus { border-color:#22d3ee; }
+.tasks-add { padding:6px 10px; border-radius:7px;
+  background:linear-gradient(135deg,#22d3ee,#7c3aed);
+  border:none; color:#fff; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+.tasks-add:hover { transform:scale(1.05); }
+.task-item { padding:7px 9px; margin-bottom:4px; border-radius:8px;
+  background:rgba(30,41,59,.4); display:flex; align-items:center;
+  gap:7px; transition:all .15s; }
+.task-item.done { opacity:.5; }
+.task-item.done .task-text { text-decoration:line-through; color:#64748b; }
+.task-check { width:16px; height:16px; border-radius:4px; background:transparent;
+  border:1.5px solid rgba(148,163,184,.4); cursor:pointer; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:10px; color:transparent; transition:all .15s; }
+.task-check.checked { background:linear-gradient(135deg,#22d3ee,#7c3aed);
+  border-color:transparent; color:#fff; }
+.task-text { flex:1; font-size:11px; color:#e5e7eb; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.task-del { width:18px; height:18px; border-radius:4px; background:transparent;
+  border:none; color:#64748b; cursor:pointer; font-size:11px; opacity:0; transition:all .15s; }
+.task-item:hover .task-del { opacity:1; }
+.task-del:hover { background:rgba(239,68,68,.2); color:#f87171; }
+.tasks-empty { padding:24px; text-align:center; color:#64748b; font-size:10.5px; }
+#chat { right:8px; bottom:8px; width:min(260px, calc(100% - 16px));
+  height:min(320px, calc(100% - 16px)); border:1px solid rgba(34,211,238,.45); }
+#chat .panel-h { background:rgba(34,211,238,.12); }
+#chat .panel-t { color:#22d3ee; }
+#chatMsgs { flex:1; overflow-y:auto; padding:8px;
+  display:flex; flex-direction:column; gap:5px;
+  scrollbar-width:thin; scrollbar-color:#22d3ee transparent; max-height:240px; }
+#chatMsgs::-webkit-scrollbar { width:4px; }
+#chatMsgs::-webkit-scrollbar-thumb { background:linear-gradient(#22d3ee,#7c3aed); border-radius:2px; }
+.cm { padding:7px 10px; border-radius:10px; font-size:11px; line-height:1.45;
+  max-width:88%; animation:msgIn .22s ease; }
+.cm.u { background:rgba(124,58,237,.28); border:1px solid rgba(124,58,237,.45); align-self:flex-end; }
+.cm.a { background:rgba(34,211,238,.18); border:1px solid rgba(34,211,238,.35); align-self:flex-start; }
+.cm .ml { font-size:8.5px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.9px; color:#22d3ee; margin-bottom:3px; }
+.cm.u .ml { color:#c4b5fd; }
+.ch-iw { padding:8px 10px; border-top:1px solid rgba(34,211,238,.25); display:flex; gap:5px; }
+#chatIn { flex:1; background:rgba(15,23,42,.65);
+  border:1px solid rgba(148,163,184,.35); border-radius:7px;
+  padding:7px 10px; color:#e5e7eb; font-size:11px; font-family:inherit; outline:none; }
+#chatIn:focus { border-color:#22d3ee; }
+#chatSend { width:30px; height:30px; border-radius:7px;
+  background:linear-gradient(135deg,#22d3ee,#7c3aed);
+  border:none; color:#fff; font-size:12px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; }
+#chatSend:hover { transform:scale(1.08); }
+#alarmPanel { left:8px; bottom:8px; width:min(240px, calc(100% - 16px));
+  border:1px solid rgba(251,191,36,.4); }
+#alarmPanel .panel-h { background:rgba(251,191,36,.12); }
+#alarmPanel .panel-t { color:#fbbf24; }
+.al-form { padding:8px; display:flex; gap:5px; flex-wrap:wrap;
+  border-bottom:1px solid rgba(148,163,184,.1); }
+.al-form input { background:rgba(30,41,59,.6); border:1px solid rgba(148,163,184,.3);
+  border-radius:6px; padding:5px 7px; color:#e5e7eb; font-size:10.5px;
+  font-family:inherit; outline:none; }
+.al-form input:focus { border-color:#fbbf24; }
+.al-form input[type="time"] { width:85px; }
+.al-form input[type="text"] { flex:1; min-width:90px; }
+.al-form button { padding:5px 10px; border-radius:6px;
+  background:linear-gradient(135deg,#fbbf24,#d97706);
+  border:none; color:#fff; font-size:10.5px; font-weight:600; cursor:pointer; }
+.al-item { padding:6px 8px; border-radius:7px; background:rgba(251,191,36,.08);
+  border:1px solid rgba(251,191,36,.2); display:flex; align-items:center;
+  gap:7px; font-size:10.5px; margin-bottom:3px; }
+.al-time { font-weight:700; color:#fbbf24; font-size:11.5px; }
+.al-msg { flex:1; color:#cbd5e1; }
+.al-del { width:16px; height:16px; border-radius:4px; background:transparent;
+  border:none; color:#94a3b8; cursor:pointer; font-size:10px; }
+.al-del:hover { color:#f87171; }
+#memoryPanel { right:8px; top:40px; width:min(250px, calc(100% - 16px));
+  border:1px solid rgba(168,85,247,.4); }
+#memoryPanel .panel-h { background:rgba(168,85,247,.12); }
+#memoryPanel .panel-t { color:#a855f7; }
+.mem-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:10px; }
+.mem-stat { background:rgba(30,41,59,.5); border-radius:8px; padding:8px; text-align:center; }
+.mem-stat-val { font-size:16px; font-weight:700; color:#a855f7; }
+.mem-stat-lbl { font-size:8px; color:#64748b; text-transform:uppercase; margin-top:2px; }
+.mem-row { display:flex; gap:5px; }
+.mem-input { flex:1; background:rgba(30,41,59,.6); border:1px solid rgba(148,163,184,.2);
+  border-radius:7px; padding:7px 9px; color:#e5e7eb; font-size:11px;
+  outline:none; font-family:inherit; }
+.mem-input:focus { border-color:#a855f7; }
+.mem-btn { padding:7px 12px; border-radius:7px;
+  background:linear-gradient(135deg,#a855f7,#7c3aed);
+  border:none; color:#fff; font-size:11px; font-weight:600; cursor:pointer; }
+.mem-clear { width:100%; margin-top:8px; padding:7px; border-radius:7px;
+  background:rgba(239,68,68,.15); border:1px solid rgba(239,68,68,.3);
+  color:#f87171; font-size:10px; cursor:pointer; }
+.mem-clear:hover { background:rgba(239,68,68,.25); }
+#notesPanel { left:8px; top:40px; width:min(250px, calc(100% - 16px));
+  max-height:min(380px, calc(100% - 56px)); border:1px solid rgba(251,146,60,.4); }
+#notesPanel .panel-h { background:rgba(251,146,60,.12); }
+#notesPanel .panel-t { color:#fb923c; }
+.note-item { padding:8px; border-radius:8px; background:rgba(30,41,59,.4);
+  margin-bottom:5px; font-size:10.5px; color:#cbd5e1; }
+.note-date { font-size:8px; color:#64748b; margin-top:3px; }
+.notes-empty { padding:16px; text-align:center; color:#64748b; font-size:10px; }
+#newUsbModal { position:fixed; inset:0; background:rgba(0,0,0,.7);
+  z-index:3000; display:none; align-items:center; justify-content:center;
+  backdrop-filter:blur(8px); }
+#newUsbModal.show { display:flex; animation:fadeIn .3s ease; }
+.num-card { background:rgba(15,23,42,.98); border:1px solid rgba(16,185,129,.5);
+  border-radius:18px; padding:22px; width:min(340px, 90%);
+  box-shadow:0 30px 80px rgba(0,0,0,.8), 0 0 40px rgba(16,185,129,.25); }
+.num-icon { width:60px; height:60px; border-radius:50%;
+  background:linear-gradient(135deg,#10b981,#0d9488);
+  margin:0 auto 14px; display:flex; align-items:center; justify-content:center;
+  font-size:28px; box-shadow:0 8px 24px rgba(16,185,129,.4); }
+.num-title { text-align:center; font-size:15px; font-weight:700;
+  color:#e5e7eb; margin-bottom:4px; }
+.num-sub { text-align:center; font-size:10px; color:#64748b; margin-bottom:16px; }
+.num-info { background:rgba(30,41,59,.6); border-radius:10px;
+  padding:10px; margin-bottom:14px; font-size:10px; color:#94a3b8; }
+.num-info-row { display:flex; justify-content:space-between; margin-bottom:3px; }
+.num-info-row:last-child { margin-bottom:0; }
+.num-info-row b { color:#cbd5e1; }
+.num-field-label { font-size:9px; color:#64748b; text-transform:uppercase;
+  letter-spacing:1px; margin-bottom:5px; font-weight:700; }
+.num-input { width:100%; background:rgba(30,41,59,.6);
+  border:1px solid rgba(148,163,184,.3); border-radius:8px;
+  padding:9px 12px; color:#e5e7eb; font-size:12px; outline:none;
+  font-family:inherit; margin-bottom:10px; }
+.num-input:focus { border-color:#10b981; box-shadow:0 0 0 3px rgba(16,185,129,.15); }
+.num-hint { font-size:9px; color:#64748b; margin-bottom:14px; font-style:italic; }
+.num-actions { display:flex; gap:8px; }
+.num-btn { flex:1; padding:10px; border-radius:10px; border:none;
+  font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+.num-btn:hover { transform:translateY(-1px); }
+.num-btn-cancel { background:rgba(148,163,184,.2); color:#cbd5e1; }
+.num-btn-cancel:hover { background:rgba(148,163,184,.3); }
+.num-btn-save { background:linear-gradient(135deg,#10b981,#0d9488); color:#fff; }
+.num-btn-save:hover { box-shadow:0 6px 18px rgba(16,185,129,.4); }
+#toast { position:fixed; top:12px; left:50%;
+  transform:translateX(-50%) translateY(-16px);
+  background:rgba(15,23,42,.95); border:1px solid rgba(34,211,238,.5);
+  color:#e5e7eb; padding:7px 14px; border-radius:9px;
+  font-size:10.5px; font-weight:500; z-index:2000; backdrop-filter:blur(18px);
+  box-shadow:0 10px 30px rgba(34,211,238,.3); opacity:0;
+  pointer-events:none; transition:all .3s cubic-bezier(.4,0,.2,1);
+  max-width:85%; white-space:pre-line; text-align:center; }
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+#toast.success { border-color:rgba(16,185,129,.6); box-shadow:0 10px 30px rgba(16,185,129,.3); }
+#toast.magic { border-color:rgba(168,85,247,.6); box-shadow:0 10px 30px rgba(168,85,247,.3); }
+.hidden { display:none !important; }
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.08);opacity:.85} }
+@keyframes slideIn { from{opacity:0;transform:translateY(16px) scale(.95)} to{opacity:1;transform:translateY(0) scale(1)} }
+@keyframes fadeSlideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+@keyframes msgIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="holo">
+  <div id="core"></div>
+  <div id="msg">Iniciando...</div>
+  <div id="progress"><div id="progressBar"></div></div>
+</div>
+<div id="error" class="hidden"></div>
+<div id="hud"><span id="radarDot"></span>ANIA 3D</div>
+<div id="toast"></div>
+<div id="animIndicator"></div>
+
+<!-- MENÚ ACTION SHEET -->
+<div id="actionSheet">
+  <div class="as-handle"></div>
+  <div class="as-header">
+    <div>
+      <div class="as-greeting" id="asGreeting">Buenos días</div>
+      <div class="as-time" id="asTime">--:--</div>
+      <div class="as-date" id="asDate">Cargando...</div>
+    </div>
+    <button class="as-close" onclick="hideMenu()">✕</button>
+  </div>
+  <div class="as-quote" id="asQuote">"El éxito es la suma de pequeños esfuerzos repetidos día tras día."<div class="as-quote-author">— Robert Collier</div></div>
+  <div class="as-section">
+    <div class="as-section-title">⚡ Acceso Rápido</div>
+    <div class="as-grid">
+      <div class="as-app" onclick="openApp('browser')"><div class="as-app-icon cyan">🌐</div><div class="as-app-label">Navegador</div></div>
+      <div class="as-app" onclick="openApp('calc')"><div class="as-app-icon purple">🧮</div><div class="as-app-label">Calculadora</div></div>
+      <div class="as-app" onclick="openApp('notepad')"><div class="as-app-icon orange">📝</div><div class="as-app-label">Notas</div></div>
+      <div class="as-app" onclick="openApp('explorer')"><div class="as-app-icon blue">📁</div><div class="as-app-label">Archivos</div></div>
+    </div>
+  </div>
+  <div class="as-section">
+    <div class="as-section-title">🎯 Productividad</div>
+    <div class="as-grid">
+      <div class="as-app" onclick="openPanel('pomodoro')"><div class="as-app-icon red">🍅</div><div class="as-app-label">Pomodoro</div></div>
+      <div class="as-app" onclick="openPanel('tasks')"><div class="as-app-icon green">✅<span class="as-badge" id="tasksBadge" style="display:none">0</span></div><div class="as-app-label">Tareas</div></div>
+      <div class="as-app" onclick="openPanel('alarms')"><div class="as-app-icon yellow">⏰</div><div class="as-app-label">Alarmas</div></div>
+      <div class="as-app" onclick="openPanel('chat')"><div class="as-app-icon pink">💬</div><div class="as-app-label">Chat</div></div>
+    </div>
+  </div>
+  <div class="as-section">
+    <div class="as-section-title">💼 Negocio & Sistema</div>
+    <div class="as-grid">
+      <div class="as-app" onclick="openPanel('usb')"><div class="as-app-icon teal">💾</div><div class="as-app-label">Negocio USB</div></div>
+      <div class="as-app" onclick="openPanel('pc')"><div class="as-app-icon blue">🖥️</div><div class="as-app-label">Control PC</div></div>
+      <div class="as-app" onclick="openPanel('memory')"><div class="as-app-icon purple">🧠</div><div class="as-app-label">Memoria</div></div>
+      <div class="as-app" onclick="openPanel('notes')"><div class="as-app-icon orange">📋</div><div class="as-app-label">Notas</div></div>
+    </div>
+  </div>
+  <div class="as-section">
+    <div class="as-section-title">👤 Personalización</div>
+    <div class="as-list">
+      <div class="as-list-item" onclick="showAvatarModal()">
+        <div class="as-list-icon purple">👤</div>
+        <div class="as-list-content"><div class="as-list-title">Cambiar Avatar</div><div class="as-list-sub" id="currentAvatarName">ania.glb</div></div>
+        <div class="as-list-arrow">›</div>
+      </div>
+      <div class="as-list-item" onclick="menuAction('greet')"><div class="as-list-icon cyan">👋</div><div class="as-list-content"><div class="as-list-title">Saludar</div></div><div class="as-list-arrow">›</div></div>
+      <div class="as-list-item" onclick="menuAction('time')"><div class="as-list-icon orange">🕐</div><div class="as-list-content"><div class="as-list-title">Decir hora</div></div><div class="as-list-arrow">›</div></div>
+      <div class="as-list-item" onclick="menuAction('speak')"><div class="as-list-icon pink">🔊</div><div class="as-list-content"><div class="as-list-title">Leer mensaje</div></div><div class="as-list-arrow">›</div></div>
+      <div class="as-list-item" onclick="menuAction('folder')"><div class="as-list-icon slate">📂</div><div class="as-list-content"><div class="as-list-title">Carpeta avatares</div></div><div class="as-list-arrow">›</div></div>
+    </div>
+  </div>
+  <div class="as-modal" id="avatarModal">
+    <div class="as-modal-header">
+      <button class="as-modal-back" onclick="hideAvatarModal()">‹</button>
+      <div class="as-modal-title">Seleccionar Avatar</div>
+    </div>
+    <div class="as-modal-list" id="avatarModalList"></div>
+  </div>
+</div>
+
+<!-- PANELES FLOTANTES -->
+<div id="pomodoroPanel" class="panel">
+  <div class="panel-h"><div class="panel-t">🍅 Pomodoro</div><button class="panel-x" onclick="togglePanel('pomodoro')">✕</button></div>
+  <div class="pomo-display">
+    <div class="pomo-time" id="pomoTime">25:00</div>
+    <div class="pomo-status" id="pomoStatus">Listo</div>
+  </div>
+  <div class="pomo-controls">
+    <button class="pomo-btn" onclick="pomoReset()">Reset</button>
+    <button class="pomo-btn primary" id="pomoMainBtn" onclick="pomoToggle()">Iniciar</button>
+    <button class="pomo-btn" onclick="pomoSkip()">Saltar</button>
+  </div>
+</div>
+
+<div id="tasksPanel" class="panel">
+  <div class="panel-h">
+    <div style="display:flex;align-items:center;gap:8px;"><div class="panel-t">✅ Tareas</div><div class="tasks-count" id="tasksCount">0</div></div>
+    <button class="panel-x" onclick="togglePanel('tasks')">✕</button>
+  </div>
+  <div class="tasks-form">
+    <input type="text" class="tasks-input" id="taskInput" placeholder="Nueva tarea..." />
+    <button class="tasks-add" onclick="addTask()">+</button>
+  </div>
+  <div class="panel-body" id="tasksList"></div>
+</div>
+
+<div id="chat" class="panel">
+  <div class="panel-h"><div class="panel-t">💬 Chat</div><button class="panel-x" onclick="togglePanel('chat')">✕</button></div>
+  <div id="chatMsgs"><div class="cm a"><div class="ml">Ania</div>¡Hola! Escribe "/abre chrome".</div></div>
+  <div class="ch-iw">
+    <input id="chatIn" type="text" placeholder="Escribe..." />
+    <button id="chatSend">➤</button>
+  </div>
+</div>
+
+<div id="alarmPanel" class="panel">
+  <div class="panel-h"><div class="panel-t">⏰ Alarmas</div><button class="panel-x" onclick="togglePanel('alarms')">✕</button></div>
+  <div class="al-form">
+    <input type="time" id="alarmTime" />
+    <input type="text" id="alarmMsg" placeholder="Mensaje..." />
+    <button onclick="addAlarm()">+</button>
+  </div>
+  <div class="panel-body" id="alarmList"></div>
+</div>
+
+<div id="pcPanel" class="panel">
+  <div class="panel-h"><div class="panel-t">🖥️ Control PC</div><button class="panel-x" onclick="togglePanel('pc')">✕</button></div>
+  <div class="panel-body">
+    <div class="pc-stats">
+      <div class="pc-stat"><div class="pc-stat-val" id="pcCpu">0%</div><div class="pc-stat-lbl">CPU</div></div>
+      <div class="pc-stat"><div class="pc-stat-val" id="pcRam">0%</div><div class="pc-stat-lbl">RAM</div></div>
+      <div class="pc-stat"><div class="pc-stat-val" id="pcDisk">0%</div><div class="pc-stat-lbl">Disco</div></div>
+    </div>
+    <div class="pc-actions">
+      <div class="pc-act" onclick="doPower('lock')">🔒 Bloquear</div>
+      <div class="pc-act" onclick="doPower('sleep')">😴 Suspender</div>
+      <div class="pc-act" onclick="doPower('restart')">🔄 Reiniciar</div>
+      <div class="pc-act" onclick="doPower('shutdown')">⏻ Apagar</div>
+      <div class="pc-act" onclick="doPower('logout')">🚪 Cerrar ses.</div>
+      <div class="pc-act" onclick="refreshSystemInfo()">📊 Actualizar</div>
+    </div>
+    <div class="pc-cmd-row">
+      <input type="text" class="pc-cmd-input" id="pcCmdInput" placeholder="abre chrome..." />
+      <button class="pc-cmd-btn" onclick="runPcCommand()">➤</button>
+    </div>
+    <div class="pc-hint">Chat: "/abre chrome" o "ania apagar pc".</div>
+  </div>
+</div>
+
+<div id="usbPanel" class="panel">
+  <div class="panel-h">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="panel-t">💾 Negocio USB</div>
+      <span class="usb-radar-status" id="radarStatus">🟢 Radar</span>
+    </div>
+    <button class="panel-x" onclick="togglePanel('usb')">✕</button>
+  </div>
+  <div class="panel-body">
+    <div class="usb-summary">
+      <div class="usb-card"><div class="usb-card-val" id="usbTodayGb">0</div><div class="usb-card-lbl">GB Hoy</div></div>
+      <div class="usb-card"><div class="usb-card-val" id="usbTodayMoney">$0</div><div class="usb-card-lbl">Hoy</div></div>
+      <div class="usb-card"><div class="usb-card-val" id="usbTotalMoney">$0</div><div class="usb-card-lbl">Total</div></div>
+    </div>
+    <div class="usb-drives-title">📡 Dispositivos</div>
+    <div id="usbDrivesList"><div class="usb-empty">Escaneando...</div></div>
+    <div class="usb-history">
+      <div class="usb-history-title">📜 Últimas copias</div>
+      <div id="usbHistoryList"><div class="usb-empty">Sin registros</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="memoryPanel" class="panel">
+  <div class="panel-h"><div class="panel-t">🧠 Memoria</div><button class="panel-x" onclick="togglePanel('memory')">✕</button></div>
+  <div class="panel-body">
+    <div class="mem-stats">
+      <div class="mem-stat"><div class="mem-stat-val" id="memMsgs">0</div><div class="mem-stat-lbl">Mensajes</div></div>
+      <div class="mem-stat"><div class="mem-stat-val" id="memFacts">0</div><div class="mem-stat-lbl">Datos</div></div>
+      <div class="mem-stat"><div class="mem-stat-val" id="memWords">0</div><div class="mem-stat-lbl">Palabras</div></div>
+      <div class="mem-stat"><div class="mem-stat-val" id="memSize">0</div><div class="mem-stat-lbl">MB</div></div>
+    </div>
+    <div class="mem-row">
+      <input type="text" class="mem-input" id="memInput" placeholder="Recuerda..." />
+      <button class="mem-btn" onclick="doRemember()">💾</button>
+    </div>
+    <button class="mem-clear" onclick="doClearMemory()">🗑️ Borrar</button>
+  </div>
+</div>
+
+<div id="notesPanel" class="panel">
+  <div class="panel-h"><div class="panel-t">📋 Notas</div><button class="panel-x" onclick="togglePanel('notes')">✕</button></div>
+  <div class="tasks-form">
+    <input type="text" class="tasks-input" id="noteInput" placeholder="Escribe..." />
+    <button class="tasks-add" onclick="saveNote()">+</button>
+  </div>
+  <div class="panel-body" id="notesList"></div>
+</div>
+
+<div id="newUsbModal">
+  <div class="num-card">
+    <div class="num-icon">💾</div>
+    <div class="num-title">Nueva Memoria</div>
+    <div class="num-sub">Asigna un dueño</div>
+    <div class="num-info" id="numInfo"></div>
+    <div class="num-field-label">Dueño / Cliente</div>
+    <input type="text" class="num-input" id="numOwnerInput" placeholder="Juan Pérez..." />
+    <div class="num-field-label">Alias (opcional)</div>
+    <input type="text" class="num-input" id="numAliasInput" placeholder="USB roja..." />
+    <div class="num-hint">💡 Si dejas vacío: "Cliente Anónimo"</div>
+    <div class="num-actions">
+      <button class="num-btn num-btn-cancel" onclick="closeNewUsbModal(false)">Cancelar</button>
+      <button class="num-btn num-btn-save" onclick="closeNewUsbModal(true)">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>
+const S = {
+  ready:false, model:null, mixer:null, clock:null,
+  scene:null, camera:null, renderer:null, envMap:null,
+  baseY:0, avatar:"", avatars:[],
+  scale:1, baseScale:1,
+  animations:[], currentAnim:null, animQueue:[],
+  isWalking:false, walkDirection:1, walkSpeed:0.008,
+  walkBounds:{min:-0.7, max:0.7}, fitToWindow:true
+};
+const $ = id => document.getElementById(id);
+const holo=$("holo"), msg=$("msg"), hud=$("hud"), err=$("error"),
+      prog=$("progress"), pbar=$("progressBar"), toast=$("toast"),
+      actionSheet=$("actionSheet"), animIndicator=$("animIndicator");
+
+function showErr(t){ err.textContent=t; err.classList.remove("hidden");
+  setTimeout(()=>err.classList.add("hidden"),4500); }
+function setHud(t){ hud.innerHTML = '<span id="radarDot"></span>' + t; }
+function showHolo(t){ holo.classList.remove("hidden"); msg.textContent=t; }
+function hideHolo(){ holo.classList.add("hidden"); }
+function showToast(t, ms=2800, cls=""){
+  toast.textContent = t;
+  toast.className = "show " + cls;
+  setTimeout(()=>{ toast.className = ""; }, ms);
+}
+function getHash(){
+  try{ return decodeURIComponent((location.hash||"").replace(/^#/,"").trim()); }
+  catch(e){ return ""; }
+}
+
+let pyBridge = null;
+function callPy(method, ...args){
+  if(pyBridge && typeof pyBridge[method]==="function"){
+    try{ pyBridge[method](...args); return true; }catch(e){}
+  }
+  return false;
+}
+function pyResult(method, ...args){
+  if(pyBridge && typeof pyBridge[method]==="function"){
+    try{ return pyBridge[method](...args); }catch(e){ return null; }
+  }
+  return null;
+}
+if(window.QWebChannel){
+  try{ new QWebChannel(qt.webChannelTransport, ch=>{ pyBridge = ch.objects.bridge; }); }
+  catch(e){}
+}
+
+const quotes = [
+  {t:"El éxito es la suma de pequeños esfuerzos repetidos día tras día.", a:"Robert Collier"},
+  {t:"La disciplina es el puente entre las metas y los logros.", a:"Jim Rohn"},
+  {t:"No cuentes los días, haz que los días cuenten.", a:"Muhammad Ali"},
+  {t:"El único modo de hacer un gran trabajo es amar lo que haces.", a:"Steve Jobs"},
+  {t:"La mejor preparación para mañana es hacer lo mejor hoy.", a:"H. Jackson Brown"},
+  {t:"El futuro depende de lo que hagas hoy.", a:"Gandhi"},
+];
+function updateClock(){
+  const now = new Date();
+  const h = now.getHours();
+  const m = String(now.getMinutes()).padStart(2,'0');
+  $("asTime").textContent = `${h}:${m}`;
+  let greeting;
+  if(h>=5 && h<12) greeting = "☀️ Buenos días";
+  else if(h>=12 && h<19) greeting = "🌤️ Buenas tardes";
+  else greeting = "🌙 Buenas noches";
+  $("asGreeting").textContent = greeting;
+  const days = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  const months = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  $("asDate").textContent = `${days[now.getDay()]}, ${now.getDate()} de ${months[now.getMonth()]}`;
+}
+function setRandomQuote(){
+  const q = quotes[Math.floor(Math.random()*quotes.length)];
+  $("asQuote").innerHTML = `"${q.t}"<div class="as-quote-author">— ${q.a}</div>`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+setRandomQuote();
+
+function showMenu(){ updateClock(); actionSheet.classList.add("show"); }
+function hideMenu(){ actionSheet.classList.remove("show"); hideAvatarModal(); }
+document.addEventListener("contextmenu", e=>{ e.preventDefault(); showMenu(); });
+
+const panelMap = { pomodoro:"pomodoroPanel", tasks:"tasksPanel",
+  alarms:"alarmPanel", chat:"chat", pc:"pcPanel",
+  usb:"usbPanel", memory:"memoryPanel", notes:"notesPanel" };
+function togglePanel(name){
+  const el = $(panelMap[name]);
+  if(!el) return;
+  const willShow = !el.classList.contains("show");
+  Object.values(panelMap).forEach(id=>{ const p=$(id); if(p) p.classList.remove("show"); });
+  if(willShow){
+    el.classList.add("show");
+    if(name==="pc") refreshSystemInfo();
+    if(name==="usb") refreshUsb();
+    if(name==="memory") refreshMemory();
+    if(name==="notes") refreshNotes();
+    if(name==="chat") $("chatIn").focus();
+  }
+}
+function openPanel(name){ hideMenu(); togglePanel(name); }
+
+function showAvatarModal(){ updateAvatarModal(); $("avatarModal").classList.add("show"); }
+function hideAvatarModal(){ $("avatarModal").classList.remove("show"); }
+function updateAvatarModal(){
+  const list = $("avatarModalList");
+  list.innerHTML = "";
+  if(!S.avatars.length){
+    list.innerHTML = '<div class="as-avatar-empty">No hay avatares</div>';
+    return;
+  }
+  S.avatars.forEach(av=>{
+    const name = av.split("/").pop().replace(".glb","");
+    const isCurrent = av === S.avatar;
+    const el = document.createElement("div");
+    el.className = "as-avatar-item" + (isCurrent?" current":"");
+    el.innerHTML = `<div class="as-avatar-icon">👤</div>
+      <div class="as-avatar-name">${name}</div>
+      ${isCurrent?'<div class="as-avatar-current-badge">ACTIVO</div>':''}`;
+    el.onclick = ()=>{
+      setAvatar(av); hideAvatarModal(); hideMenu();
+      showToast("✓ Avatar: "+name);
+    };
+    list.appendChild(el);
+  });
+}
+function menuAction(action){
+  hideMenu();
+  switch(action){
+    case "greet": speakLocal("¡Hola! Soy Ania."); break;
+    case "time": callPy("sayTime"); break;
+    case "speak":
+      const t = prompt("¿Qué quieres que lea Ania?");
+      if(t && t.trim()) speakLocal(t);
+      break;
+    case "folder": if(!callPy("openFolder")) showToast("No se pudo abrir"); break;
+  }
+}
+function openApp(app){
+  hideMenu();
+  callPy("openApp", app);
+  const names = {browser:"Navegador",calc:"Calculadora",
+    notepad:"Bloc de notas",explorer:"Explorador"};
+  showToast("Abriendo "+names[app]);
+}
+
+function refreshSystemInfo(){
+  const info = pyResult("getSystemInfo");
+  if(info){
+    try{
+      const d = JSON.parse(info);
+      $("pcCpu").textContent = Math.round(d.cpu||0)+"%";
+      $("pcRam").textContent = Math.round(d.ram||0)+"%";
+      $("pcDisk").textContent = Math.round(d.disk||0)+"%";
+    }catch(e){}
+  }
+}
+function doPower(action){
+  if(action==="shutdown" && !confirm("¿Apagar PC?")) return;
+  if(action==="restart" && !confirm("¿Reiniciar PC?")) return;
+  callPy("powerAction", action);
+  showToast("Ejecutando: "+action);
+}
+function runPcCommand(){
+  const input = $("pcCmdInput");
+  const cmd = input.value.trim();
+  if(!cmd) return;
+  const res = pyResult("pcCommand", cmd);
+  if(res && res!=="NOT_COMMAND"){
+    showToast(res.replace(/[✅❌🌟]/g,"").trim());
+    speakLocal(res.replace(/[✅❌🌟]/g,"").trim());
+  } else {
+    showToast("No entendí");
+  }
+  input.value = "";
+}
+$("pcCmdInput").addEventListener("keydown", e=>{ if(e.key==="Enter") runPcCommand(); });
+
+function refreshUsb(){
+  const drivesJson = pyResult("getUsbDrives");
+  const list = $("usbDrivesList");
+  if(drivesJson){
+    try{
+      const drives = JSON.parse(drivesJson);
+      if(drives.length===0){
+        list.innerHTML = '<div class="usb-empty">📡 Sin dispositivos</div>';
+      } else {
+        list.innerHTML = drives.map(d=>{
+          const owner = d.owner || 'Anónimo';
+          const alias = d.alias || d.nombre_vol || 'Sin nombre';
+          return `
+            <div class="usb-drive">
+              <div class="usb-drive-row1">
+                <div class="usb-drive-letter">${d.letra.replace('\\','').replace('/','')}</div>
+                <div class="usb-drive-name">${alias}</div>
+                <span class="usb-drive-owner">👤 ${owner}</span>
+                <span class="usb-drive-type">${d.tipo}</span>
+              </div>
+              <div class="usb-drive-row2">
+                <span>T: <b>${d.total}</b></span>
+                <span>U: <b>${d.usado}</b></span>
+                <span>L: <b>${d.libre}</b></span>
+              </div>
+            </div>`;
+        }).join("");
+      }
+    }catch(e){ list.innerHTML = '<div class="usb-empty">Error</div>'; }
+  }
+  const summary = pyResult("getUsbSummary");
+  if(summary){
+    try{
+      const s = JSON.parse(summary);
+      $("usbTodayGb").textContent = (s.today_gb||0).toFixed(1);
+      $("usbTodayMoney").textContent = "$"+(s.today_money||0).toFixed(0);
+      $("usbTotalMoney").textContent = "$"+(s.total_money||0).toFixed(0);
+    }catch(e){}
+  }
+  const histJson = pyResult("getUsbHistory");
+  const histList = $("usbHistoryList");
+  if(histJson){
+    try{
+      const hist = JSON.parse(histJson);
+      if(hist.length===0){
+        histList.innerHTML = '<div class="usb-empty">Sin registros</div>';
+      } else {
+        histList.innerHTML = hist.slice(-10).reverse().map(h=>{
+          const isExt = h.estado && h.estado.includes('Externo');
+          const icon = isExt ? '👁' : '💾';
+          const time = h.hora || '';
+          return `
+            <div class="usb-history-item ${isExt?'ext':''}">
+              <div class="hi-left">${icon} ${h.nombre_memoria||'?'} · ${h.gb_copiados||0}GB · ${time}</div>
+              <div class="hi-right">$${(h.precio||0).toFixed(0)}</div>
+            </div>`;
+        }).join("");
+      }
+    }catch(e){}
+  }
+}
+
+let _pendingNewUsb = null;
+window.showNewUsbModal = function(driveJson){
+  try{
+    const d = JSON.parse(driveJson);
+    _pendingNewUsb = d;
+    const info = $("numInfo");
+    info.innerHTML = `
+      <div class="num-info-row"><span>Unidad:</span><b>${d.letra}</b></div>
+      <div class="num-info-row"><span>Tipo:</span><b>${d.tipo}</b></div>
+      <div class="num-info-row"><span>Volumen:</span><b>${d.nombre_vol || '—'}</b></div>
+      <div class="num-info-row"><span>Capacidad:</span><b>${d.total} GB</b></div>
+      <div class="num-info-row"><span>Libre:</span><b>${d.libre} GB</b></div>`;
+    $("numOwnerInput").value = "";
+    $("numAliasInput").value = d.nombre_vol || "";
+    $("newUsbModal").classList.add("show");
+    setTimeout(()=>$("numOwnerInput").focus(), 100);
+  }catch(e){ console.error(e); }
+};
+window.closeNewUsbModal = function(save){
+  $("newUsbModal").classList.remove("show");
+  if(save && _pendingNewUsb){
+    const owner = $("numOwnerInput").value.trim() || "Cliente Anónimo";
+    const alias = $("numAliasInput").value.trim() || _pendingNewUsb.nombre_vol || "Sin alias";
+    pyResult("setUsbIdentity", _pendingNewUsb.serial, owner, alias);
+    showToast(`💾 Registrada: "${alias}" de ${owner}`, 3000, "success");
+    speakLocal(`Memoria registrada a nombre de ${owner}`);
+    setTimeout(refreshUsb, 400);
+  }
+  _pendingNewUsb = null;
+};
+$("numOwnerInput").addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ $("numAliasInput").focus(); }
+});
+$("numAliasInput").addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ closeNewUsbModal(true); }
+});
+
+window.notifyUsbCopyFinished = function(json){
+  try{
+    const d = JSON.parse(json);
+    const tipo = d.interna ? "💾 Copia Interna" : "👁 Copia Externa";
+    const msg = `${tipo}\n📀 ${d.nombre_memoria}\n👤 ${d.dueno}\n💾 ${d.gb}GB → 💰 $${d.precio}`;
+    showToast(msg, 5000, d.interna ? "success" : "magic");
+    const vozMsg = `Copia terminada. ${d.gb} gigas a la memoria de ${d.dueno}. Cobrar ${d.precio} pesos.`;
+    speakLocal(vozMsg);
+    refreshUsb();
+  }catch(e){ console.error(e); }
+};
+window.updateRadarStatus = function(active){
+  const dot = $("radarDot");
+  const status = $("radarStatus");
+  if(active){
+    if(dot) dot.classList.remove("paused");
+    if(status){ status.textContent = "🟢 Radar"; status.classList.remove("paused"); }
+  } else {
+    if(dot) dot.classList.add("paused");
+    if(status){ status.textContent = "⏸ Pausado"; status.classList.add("paused"); }
+  }
+};
+
+function refreshMemory(){
+  const stats = pyResult("getMemoryStats");
+  if(stats){
+    try{
+      const d = JSON.parse(stats);
+      $("memMsgs").textContent = d.messages||0;
+      $("memFacts").textContent = d.facts_learned||0;
+      $("memWords").textContent = d.words_indexed||0;
+      $("memSize").textContent = (d.db_size_mb||0).toFixed(1);
+    }catch(e){}
+  }
+}
+function doRemember(){
+  const input = $("memInput");
+  const fact = input.value.trim();
+  if(!fact) return;
+  if(callPy("rememberFact", fact)){
+    showToast("🧠 Recordado");
+    input.value = "";
+    setTimeout(refreshMemory, 500);
+  }
+}
+$("memInput").addEventListener("keydown", e=>{ if(e.key==="Enter") doRemember(); });
+function doClearMemory(){
+  if(!confirm("¿Borrar memoria?")) return;
+  callPy("clearMemory");
+  showToast("Borrada");
+  setTimeout(refreshMemory, 500);
+}
+
+function refreshNotes(){
+  const notesJson = pyResult("getNotes");
+  const list = $("notesList");
+  if(notesJson){
+    try{
+      const notes = JSON.parse(notesJson);
+      if(notes.length===0){
+        list.innerHTML = '<div class="notes-empty">Sin notas</div>';
+      } else {
+        list.innerHTML = notes.map(n=>`<div class="note-item">${n.text}<div class="note-date">${n.date}</div></div>`).join("");
+      }
+    }catch(e){ list.innerHTML = '<div class="notes-empty">Error</div>'; }
+  }
+}
+function saveNote(){
+  const input = $("noteInput");
+  const text = input.value.trim();
+  if(!text) return;
+  pyResult("saveNote", text);
+  input.value = "";
+  refreshNotes();
+  showToast("📋 Guardada");
+}
+$("noteInput").addEventListener("keydown", e=>{ if(e.key==="Enter") saveNote(); });
+
+// ===== THREE.JS CON FIX DE AVATAR NEGRO =====
+async function loadThree(){
+  return new Promise(r=>{
+    const a=document.createElement("script");
+    a.src="/static/js/three.min.js";
+    a.onload=()=>{
+      const b=document.createElement("script");
+      b.src="/static/js/GLTFLoader.js";
+      b.onload=()=>r(!!(window.THREE && window.THREE.GLTFLoader));
+      b.onerror=()=>{
+        console.error("[ANIA] GLTFLoader.js NO ENCONTRADO en /static/js/");
+        r(false);
+      };
+      document.head.appendChild(b);
+    };
+    a.onerror=()=>{
+      console.error("[ANIA] three.min.js NO ENCONTRADO en /static/js/");
+      r(false);
+    };
+    document.head.appendChild(a);
+  });
+}
+
+function createEnvMap(){
+  if(S.envMap) return S.envMap;
+  try{
+    const size = 64;
+    const data = new Uint8Array(size * size * 4);
+    for(let y = 0; y < size; y++){
+      for(let x = 0; x < size; x++){
+        const i = (y * size + x) * 4;
+        const t = y / size;
+        const r = Math.floor(80 + t * 120);
+        const g = Math.floor(100 + t * 140);
+        const b = Math.floor(140 + t * 115);
+        data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = 255;
+      }
+    }
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.needsUpdate = true;
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    S.envMap = texture;
+    return texture;
+  }catch(e){
+    console.warn("No se pudo crear envMap:", e);
+    return null;
+  }
+}
+
+function initThree(){
+  if(!window.THREE) throw new Error("THREE no cargado");
+  S.scene = new THREE.Scene();
+  S.camera = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, 0.1, 100);
+  S.camera.position.set(0, 1.05, 2.7);
+  S.camera.lookAt(0, 0.9, 0);
+  const canvas = document.createElement("canvas");
+  let ctx = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+  S.renderer = new THREE.WebGLRenderer({
+    canvas, context: ctx, alpha: true, antialias: true,
+    powerPreference: "high-performance"
+  });
+  S.renderer.setClearColor(0x000000, 0);
+  S.renderer.setSize(innerWidth, innerHeight);
+  S.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  if(S.renderer.outputEncoding !== undefined){
+    S.renderer.outputEncoding = THREE.sRGBEncoding;
+  }
+  S.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  S.renderer.toneMappingExposure = 1.2;
+  $("view").appendChild(S.renderer.domElement);
+  
+  const envMap = createEnvMap();
+  if(envMap) S.scene.environment = envMap;
+  
+  S.scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+  S.scene.add(new THREE.HemisphereLight(0xffffff, 0x222233, 1.3));
+  const k = new THREE.DirectionalLight(0xffffff, 1.3);
+  k.position.set(2.5, 4, 3);
+  S.scene.add(k);
+  const f = new THREE.DirectionalLight(0xffffff, 0.7);
+  f.position.set(-2, 2, 1);
+  S.scene.add(f);
+  const front = new THREE.DirectionalLight(0xffffff, 0.5);
+  front.position.set(0, 2, 3);
+  S.scene.add(front);
+  const cy = new THREE.PointLight(0x22d3ee, 1.4, 10);
+  cy.position.set(-2.2, 1.5, -1);
+  S.scene.add(cy);
+  const pu = new THREE.PointLight(0x7c3aed, 1.2, 12);
+  pu.position.set(2.2, 1, -1.5);
+  S.scene.add(pu);
+  
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.6, 64),
+    new THREE.MeshBasicMaterial({color:0x22d3ee, transparent:true,
+      opacity:0.3, side:THREE.DoubleSide})
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.01;
+  S.scene.add(ring);
+  
+  S.clock = new THREE.Clock();
+  setupControls();
+  animate();
+  window.addEventListener("resize", onResize);
+}
+
+function fixModelMaterials(obj){
+  const envMap = S.envMap;
+  obj.traverse((child)=>{
+    if(!child.isMesh) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    mats.forEach((m, idx)=>{
+      if(!m) return;
+      try{
+        m.side = THREE.DoubleSide;
+        ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap'].forEach(k=>{
+          if(m[k] && m[k].image && (m[k].image.width===0 || m[k].image.height===0)){
+            m[k] = null;
+          }
+        });
+        if(m.isMeshStandardMaterial || m.isMeshPhysicalMaterial){
+          if(!m.envMap && envMap){
+            m.envMap = envMap;
+            m.envMapIntensity = 1.0;
+          }
+          if(m.metalness > 0.85 && !m.map){
+            m.metalness = 0.4;
+            m.roughness = 0.6;
+          }
+          if(m.color && !m.map){
+            const c = m.color;
+            const noEmissive = !m.emissive || (m.emissive.r===0 && m.emissive.g===0 && m.emissive.b===0);
+            if(c.r===0 && c.g===0 && c.b===0 && noEmissive){
+              c.setHex(0x9a9aaa);
+            }
+          }
+          if(m.roughness < 0.1 && !m.envMap){
+            m.roughness = 0.3;
+          }
+          m.needsUpdate = true;
+        }
+      }catch(e){
+        try{
+          if(Array.isArray(child.material)){
+            child.material[idx] = new THREE.MeshBasicMaterial({
+              color: 0xaaaaaa, side: THREE.DoubleSide
+            });
+          } else {
+            child.material = new THREE.MeshBasicMaterial({
+              color: 0xaaaaaa, side: THREE.DoubleSide
+            });
+          }
+        }catch(e2){}
+      }
+    });
+  });
+}
+
+function onResize(){
+  if(!S.renderer||!S.camera) return;
+  S.camera.aspect = innerWidth/innerHeight;
+  S.camera.updateProjectionMatrix();
+  S.renderer.setSize(innerWidth, innerHeight);
+  if(S.model){
+    const ref = Math.min(innerWidth, innerHeight);
+    const factor = Math.max(0.3, Math.min(1.5, ref / 300));
+    S.model.scale.setScalar(S.baseScale * factor);
+    S.scale = S.baseScale * factor;
+  }
+}
+
+function setupControls(){
+  const c = S.renderer.domElement;
+  let drag=false, px=0, py=0, tX=0, tY=0;
+  c.addEventListener("mousedown",e=>{ drag=true; S._dragging=true; px=e.clientX; py=e.clientY; });
+  c.addEventListener("mousemove",e=>{
+    if(!drag) return;
+    tY += (e.clientX-px)*0.01;
+    tX += (e.clientY-py)*0.01;
+    tX = Math.max(-1.2, Math.min(1.2, tX));
+    px=e.clientX; py=e.clientY;
+    if(S.model){ S.model.rotation.y=tY; S.model.rotation.x=tX; }
+  });
+  const endDrag=()=>{ drag=false; S._dragging=false; };
+  c.addEventListener("mouseup",endDrag);
+  c.addEventListener("mouseleave",endDrag);
+  c.addEventListener("wheel",e=>{
+    e.preventDefault();
+    if(!S.model) return;
+    S.baseScale *= e.deltaY>0?0.92:1.08;
+    S.baseScale = Math.max(0.2, Math.min(4, S.baseScale));
+    onResize();
+  });
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(!S.renderer) return;
+  try{
+    const dt = S.clock.getDelta(), t = S.clock.elapsedTime;
+    if(S.model && !S._dragging){
+      if(S.isWalking && S.currentAnim){
+        S.model.position.x += S.walkDirection * S.walkSpeed;
+        if(S.model.position.x > S.walkBounds.max){
+          S.walkDirection = -1; S.model.rotation.y = Math.PI;
+        } else if(S.model.position.x < S.walkBounds.min){
+          S.walkDirection = 1; S.model.rotation.y = 0;
+        }
+      } else {
+        S.model.rotation.y += dt * 0.18;
+      }
+      S.model.position.y = S.baseY + Math.sin(t*1.2)*0.025;
+    }
+    if(S.mixer) S.mixer.update(dt);
+    S.renderer.render(S.scene, S.camera);
+  }catch(e){
+    console.error("Error animate:", e);
+  }
+}
+
+function clearModel(){
+  if(S.model && S.scene){
+    S.scene.remove(S.model);
+    S.model.traverse(o=>{
+      if(o.geometry) o.geometry.dispose();
+      if(o.material){
+        if(Array.isArray(o.material)) o.material.forEach(m=>m.dispose());
+        else o.material.dispose();
+      }
+    });
+  }
+  S.model=null; S.mixer=null; S.currentAnim=null;
+  S.animations=[]; S.animQueue=[];
+  S.isWalking=false; S.walkDirection=1;
+}
+
+function frame(obj){
+  const b = new THREE.Box3().setFromObject(obj);
+  const s = b.getSize(new THREE.Vector3());
+  const max = Math.max(s.x, s.y, s.z) || 1;
+  S.baseScale = 1.75/max;
+  const b2 = new THREE.Box3().setFromObject(obj);
+  const c = b2.getCenter(new THREE.Vector3());
+  const s2 = b2.getSize(new THREE.Vector3());
+  obj.position.sub(c);
+  obj.position.y += s2.y/2;
+  S.baseY = obj.position.y + 0.02;
+  obj.position.x = 0;
+  S.walkDirection = 1;
+  onResize();
+}
+
+function loadAnimations(gltf){
+  S.animations = []; S.animQueue = [];
+  if(!gltf.animations || gltf.animations.length === 0) return;
+  gltf.animations.forEach((clip, i) => {
+    const name = clip.name || `Animación ${i+1}`;
+    const isWalk = /walk|caminar|run|correr|mover/i.test(name);
+    S.animations.push({ name, clip, isWalk, played:false });
+  });
+  shuffleAnimationQueue();
+}
+
+function shuffleAnimationQueue(){
+  S.animQueue = [...S.animations];
+  for(let i = S.animQueue.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [S.animQueue[i], S.animQueue[j]] = [S.animQueue[j], S.animQueue[i]];
+  }
+}
+
+function playNextAnimation(){
+  if(!S.mixer || S.animations.length === 0) return;
+  if(S.animQueue.length === 0){ shuffleAnimationQueue(); }
+  const anim = S.animQueue.shift();
+  if(!anim) return;
+  try{
+    if(S.currentAnim){ S.currentAnim.stop(); S.isWalking = false; }
+    S.currentAnim = S.mixer.clipAction(anim.clip);
+    S.currentAnim.setLoop(THREE.LoopOnce);
+    S.currentAnim.clampWhenFinished = true;
+    S.currentAnim.play();
+    if(anim.isWalk){
+      S.isWalking = true;
+      if(S.model) S.model.position.x = 0;
+      S.walkDirection = Math.random() > 0.5 ? 1 : -1;
+    } else {
+      S.isWalking = false;
+    }
+    animIndicator.textContent = `▶ ${anim.name}`;
+    animIndicator.classList.add("show");
+    setTimeout(() => animIndicator.classList.remove("show"), 3000);
+    S.mixer.addEventListener('finished', function onFinished(e){
+      if(e.action === S.currentAnim){
+        S.mixer.removeEventListener('finished', onFinished);
+        setTimeout(() => playNextAnimation(), 1500);
+      }
+    });
+  }catch(e){
+    console.error("Error playNextAnimation:", e);
+  }
+}
+
+async function loadAvatar(path){
+  S.avatar = path;
+  if(!path){ showHolo("Sin avatar"); setHud("ANIA 3D"); return; }
+  setHud("ANIA 3D • cargando");
+  prog.style.display="block"; pbar.style.width="0%";
+  if(!S.ready){
+    showHolo("Cargando Three.js...");
+    const ok = await loadThree();
+    if(!ok){
+      showErr("Faltan archivos 3D. Verifica static/js/three.min.js");
+      prog.style.display="none";
+      return;
+    }
+    S.ready = true;
+    try{ initThree(); }
+    catch(e){ showErr("WebGL: "+e.message); prog.style.display="none"; return; }
+  }
+  clearModel();
+  showHolo("Cargando "+path.split("/").pop());
+  const loader = new THREE.GLTFLoader();
+  loader.load(
+    "/avatar/"+encodeURI(path),
+    gltf=>{
+      try{
+        S.model = gltf.scene;
+        fixModelMaterials(S.model);
+        frame(S.model);
+        loadAnimations(gltf);
+        if(S.animations.length > 0){
+          S.mixer = new THREE.AnimationMixer(S.model);
+          showToast(`✓ ${S.animations.length} animaciones`);
+          setTimeout(() => playNextAnimation(), 1000);
+        } else {
+          showToast("✓ Avatar cargado");
+        }
+        S.scene.add(S.model);
+        hideHolo();
+        prog.style.display="none";
+        const name = path.split("/").pop().replace(".glb","");
+        setHud("ANIA 3D • "+name);
+        if($("currentAvatarName")) $("currentAvatarName").textContent = path;
+      }catch(e){
+        console.error("Error post-load:", e);
+        showErr("Error al procesar avatar");
+        prog.style.display="none";
+      }
+    },
+    p=>{
+      if(p.total>0){
+        const pct = Math.round(p.loaded/p.total*100);
+        showHolo("Cargando... "+pct+"%");
+        pbar.style.width = pct+"%";
+      }
+    },
+    err=>{
+      console.error(err);
+      showErr("Error cargando: "+path);
+      prog.style.display="none";
+    }
+  );
+}
+
+window.setAvatar = function(p){
+  if(!p) return;
+  p = String(p).replace(/^#/,"");
+  location.hash = p;
+  loadAvatar(p);
+};
+addEventListener("hashchange",()=>{
+  const p = getHash();
+  if(p && p !== S.avatar) loadAvatar(p);
+});
+
+async function apiGet(path){
+  try{
+    const r = await fetch(path, {cache:"no-store"});
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+async function apiPost(path, data){
+  try{
+    const r = await fetch(path, {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+    if(!r.ok) return null;
+    return await r.json();
+  }catch(e){ return null; }
+}
+
+function speakLocal(text){
+  if(callPy("speak", text)){ showToast("🔊 Hablando..."); return true; }
+  return speakViaServer(text);
+}
+async function speakViaServer(text){
+  try{
+    const r = await fetch("/api/tts", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})});
+    if(!r.ok){ showToast("TTS no disponible"); return false; }
+    const blob = await r.blob();
+    new Audio(URL.createObjectURL(blob)).play();
+    return true;
+  }catch(e){ showToast("TTS no disponible"); return false; }
+}
+
+async function loadAvatars(){
+  const d = await apiGet("/api/avatar/list");
+  if(d && d.files){ S.avatars = d.files; }
+}
+
+let pomoState = { running:false, workMode:true, remaining:25*60, interval:null, completed:0 };
+function pomoUpdate(){
+  const m = Math.floor(pomoState.remaining/60);
+  const s = pomoState.remaining%60;
+  $("pomoTime").textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  $("pomoStatus").textContent = pomoState.workMode ? `🎯 Enfoque (${pomoState.completed})` : "☕ Descanso";
+}
+function pomoToggle(){
+  if(pomoState.running){
+    clearInterval(pomoState.interval);
+    pomoState.running = false;
+    $("pomoMainBtn").textContent = "Reanudar";
+  } else {
+    pomoState.running = true;
+    $("pomoMainBtn").textContent = "Pausar";
+    pomoState.interval = setInterval(()=>{
+      pomoState.remaining--;
+      if(pomoState.remaining <= 0){
+        clearInterval(pomoState.interval);
+        pomoState.running = false;
+        if(pomoState.workMode){
+          pomoState.completed++;
+          pomoState.workMode = false;
+          pomoState.remaining = 5*60;
+          speakLocal("¡Pomodoro completado!");
+          showToast("🍅 ¡Completado!");
+        } else {
+          pomoState.workMode = true;
+          pomoState.remaining = 25*60;
+          speakLocal("A trabajar");
+          showToast("☕ ¡A trabajar!");
+        }
+        $("pomoMainBtn").textContent = "Iniciar";
+      }
+      pomoUpdate();
+    }, 1000);
+  }
+}
+function pomoReset(){
+  clearInterval(pomoState.interval);
+  pomoState.running = false; pomoState.workMode = true;
+  pomoState.remaining = 25*60;
+  $("pomoMainBtn").textContent = "Iniciar";
+  pomoUpdate();
+}
+function pomoSkip(){
+  clearInterval(pomoState.interval);
+  pomoState.running = false;
+  if(pomoState.workMode){ pomoState.workMode = false; pomoState.remaining = 5*60; }
+  else { pomoState.workMode = true; pomoState.remaining = 25*60; }
+  $("pomoMainBtn").textContent = "Iniciar";
+  pomoUpdate();
+}
+pomoUpdate();
+
+let tasks = JSON.parse(localStorage.getItem('ania_tasks') || '[]');
+function saveTasks(){ localStorage.setItem('ania_tasks', JSON.stringify(tasks)); updateTasksBadge(); }
+function updateTasksBadge(){
+  const pending = tasks.filter(t=>!t.done).length;
+  const badge = $("tasksBadge");
+  if(pending > 0){ badge.textContent = pending; badge.style.display = "flex"; }
+  else { badge.style.display = "none"; }
+}
+function addTask(){
+  const input = $("taskInput");
+  const text = input.value.trim();
+  if(!text) return;
+  tasks.unshift({text, done:false, id:Date.now()});
+  input.value = "";
+  saveTasks();
+  renderTasks();
+}
+function toggleTask(id){
+  const t = tasks.find(x=>x.id===id);
+  if(t){ t.done = !t.done; saveTasks(); renderTasks(); }
+}
+function deleteTask(id){
+  tasks = tasks.filter(x=>x.id!==id);
+  saveTasks();
+  renderTasks();
+}
+function renderTasks(){
+  const list = $("tasksList");
+  list.innerHTML = "";
+  $("tasksCount").textContent = tasks.filter(t=>!t.done).length + " pend";
+  if(!tasks.length){
+    list.innerHTML = '<div class="tasks-empty">✨ Sin tareas</div>';
+    return;
+  }
+  const sorted = [...tasks].sort((a,b)=>a.done-b.done);
+  sorted.forEach(t=>{
+    const el = document.createElement("div");
+    el.className = "task-item" + (t.done?" done":"");
+    el.innerHTML = `<div class="task-check ${t.done?'checked':''}" onclick="toggleTask(${t.id})">${t.done?'✓':''}</div>
+      <div class="task-text">${t.text}</div>
+      <button class="task-del" onclick="deleteTask(${t.id})">✕</button>`;
+    list.appendChild(el);
+  });
+}
+$("taskInput").addEventListener("keydown", e=>{ if(e.key==="Enter") addTask(); });
+updateTasksBadge();
+
+async function sendMsg(){
+  const t = $("chatIn").value.trim();
+  if(!t) return;
+  addMsg("u",t); $("chatIn").value="";
+  const pcRes = pyResult("pcCommand", t);
+  if(pcRes && pcRes !== "NOT_COMMAND"){
+    const clean = pcRes.replace(/[✅❌🌟]/g,"").trim();
+    addMsg("a", clean);
+    speakLocal(clean);
+    return;
+  }
+  const d = await apiPost("/api/chat",{message:t});
+  if(d && d.response){
+    const clean = d.response.replace(/\*Ania.*?\*:/g,"").trim();
+    addMsg("a",clean);
+    speakLocal(clean);
+  } else {
+    const r = ["Entendido.","Interesante.","Estoy aquí."];
+    const reply = r[Math.floor(Math.random()*r.length)];
+    addMsg("a",reply);
+    speakLocal(reply);
+  }
+}
+function addMsg(who,t){
+  const el = document.createElement("div");
+  el.className = "cm "+who;
+  const lab = document.createElement("div");
+  lab.className = "ml"; lab.textContent = who==="u"?"Tú":"Ania";
+  el.appendChild(lab);
+  el.appendChild(document.createTextNode(t));
+  $("chatMsgs").appendChild(el);
+  $("chatMsgs").scrollTop = $("chatMsgs").scrollHeight;
+}
+$("chatSend").addEventListener("click",sendMsg);
+$("chatIn").addEventListener("keydown",e=>{ if(e.key==="Enter") sendMsg(); });
+
+function addAlarm(){
+  const time = $("alarmTime").value;
+  const msg = $("alarmMsg").value.trim() || "¡Alarma!";
+  if(!time){ showToast("⚠️ Hora requerida"); return; }
+  callPy("addAlarm", time, msg);
+  showToast("⏰ Alarma: "+time);
+  $("alarmTime").value = "";
+  $("alarmMsg").value = "";
+  setTimeout(updateAlarmList, 500);
+}
+function deleteAlarm(i){ callPy("deleteAlarm", i); setTimeout(updateAlarmList, 500); }
+function updateAlarmList(){ callPy("getAlarms"); }
+window.updateAlarmsUI = function(json){
+  const alarms = JSON.parse(json);
+  const list = $("alarmList");
+  list.innerHTML = "";
+  if(!alarms.length){
+    list.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:10px;">Sin alarmas</div>';
+    return;
+  }
+  alarms.forEach((al,i)=>{
+    const el = document.createElement("div");
+    el.className = "al-item";
+    el.innerHTML = `<span class="al-time">${al.time}</span><span class="al-msg">${al.message}</span><button class="al-del" onclick="deleteAlarm(${i})">✕</button>`;
+    list.appendChild(el);
+  });
+};
+
+// ===== INICIO =====
+loadAvatars();
+setInterval(loadAvatars, 10000);
+loadAvatar(getHash() || "ania.glb");
+setTimeout(updateAlarmList, 1000);
+renderTasks();
+setInterval(()=>{ if($("usbPanel").classList.contains("show")) refreshUsb(); }, 5000);
+</script>
+</body>
+</html>
