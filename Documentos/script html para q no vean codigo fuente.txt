@@ -1,0 +1,154 @@
+Primero dentro del head arriba:
+    <style>
+        /* ============================================
+           NOTIFICACIÓN
+           ============================================ */
+        .notificacion {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #2c3e50;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 10000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            font-family: Arial, sans-serif;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+
+
+
+
+
+Luego al final en los script:
+
+    <!-- ==========================================
+         JAVASCRIPT DE PROTECCION CONTRA VISTA DE CODIGO FUENTE
+         ========================================== -->
+    <script>
+        // ==========================================
+        // PROTECCIÓN DEL CÓDIGO FUENTE
+        // Múltiples capas de protección para ocultar
+        // el código fuente a usuarios curiosos
+        // ==========================================
+
+        // --- Capa 1: Deshabilitar clic derecho ---
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            mostrarNotificacion('?? Acción no permitida');
+            return false;
+        });
+
+        // --- Capa 2: Bloquear atajos de teclado comunes ---
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+U (Ver código fuente)
+            if (e.ctrlKey && e.key === 'u') {
+                e.preventDefault();
+                mostrarNotificacion('?? Acción no permitida');
+                return false;
+            }
+            // Ctrl+S (Guardar página)
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                guardarDatos();
+                mostrarNotificacion('?? Datos guardados');
+                return false;
+            }
+            // Ctrl+Shift+I (DevTools)
+            if (e.ctrlKey && e.shiftKey && e.key === 'I') {
+                e.preventDefault();
+                return false;
+            }
+            // Ctrl+Shift+J (Consola)
+            if (e.ctrlKey && e.shiftKey && e.key === 'J') {
+                e.preventDefault();
+                return false;
+            }
+            // Ctrl+Shift+C (Inspector)
+            if (e.ctrlKey && e.shiftKey && e.key === 'C') {
+                e.preventDefault();
+                return false;
+            }
+            // F12 (DevTools)
+            if (e.key === 'F12') {
+                e.preventDefault();
+                return false;
+            }
+            // Ctrl+Shift+U (Ver código fuente Firefox)
+            if (e.ctrlKey && e.shiftKey && e.key === 'U') {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        // --- Capa 3: Detectar y bloquear herramientas de desarrollador ---
+        // Esta técnica usa el tamaño de la ventana para detectar
+        // si se abrieron las DevTools
+        (function() {
+            const umbral = 160;
+            let devtoolsAbierto = false;
+
+            // Detectar por tamaño de ventana
+            function detectarDevTools() {
+                const anchoExterno = window.outerWidth - window.innerWidth;
+                const altoExterno = window.outerHeight - window.innerHeight;
+
+                if (anchoExterno > umbral || altoExterno > umbral) {
+                    if (!devtoolsAbierto) {
+                        devtoolsAbierto = true;
+                        // Redirigir o mostrar mensaje
+                        document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a;color:white;font-family:Arial;font-size:24px;text-align:center;"><div>??<br>Acceso restringido</div></div>';
+                    }
+                } else {
+                    devtoolsAbierto = false;
+                }
+            }
+
+            // Verificar periódicamente
+            setInterval(detectarDevTools, 1000);
+
+            // También detectar por debugger
+            const check = function() {
+                const startTime = new Date().getTime();
+                debugger;
+                const endTime = new Date().getTime();
+                if (endTime - startTime > 100) {
+                    document.body.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#1a1a1a;color:white;font-family:Arial;font-size:24px;text-align:center;"><div>??<br>Acceso restringido</div></div>';
+                }
+            };
+            setInterval(check, 1000);
+        })();
+
+        // --- Capa 4: Deshabilitar selección de texto ---
+        document.addEventListener('selectstart', function(e) {
+            e.preventDefault();
+        });
+
+        // --- Capa 5: Deshabilitar arrastrar ---
+        document.addEventListener('dragstart', function(e) {
+            e.preventDefault();
+        });
+
+        // --- Capa 6: Limpiar la URL de la consola ---
+        // Si alguien intenta ver el código por consola,
+        // no podrá ver fácilmente las funciones
+        Object.defineProperty(window, 'console', {
+            value: {
+                log: function() {},
+                dir: function() {},
+                table: function() {},
+                warn: function() {},
+                error: function() {}
+            },
+            writable: false,
+            configurable: false
+        });
+        </script>
